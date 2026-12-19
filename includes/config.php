@@ -1,9 +1,15 @@
 <?php
-// إعدادات قاعدة البيانات — InfinityFree (El3shry Store)
+// إعدادات قاعدة البيانات
+// لو فيه config.local.php جنبه بيتحمّل هو (بيتحفظ على السيرفر بس، مش على GitHub).
+// غير كده بيستخدم قيم XAMPP الافتراضية عشان المشروع يشتغل على اللابتوب من غير أي تعديل.
+$local = __DIR__ . '/config.local.php';
+if (is_file($local)) {
+  return require $local;
+}
 return [
-  'host' => 'sql305.infinityfree.com',
-  'name' => 'if0_43735596_store',
-  'user' => 'if0_43735596',
-  'pass' => 'fONNXnm6q0p1Sc',
+  'host' => 'localhost',
+  'name' => 'el3shry_store',
+  'user' => 'root',
+  'pass' => '',
   'debug' => false,
 ];
