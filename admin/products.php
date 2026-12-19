@@ -39,20 +39,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $desc = trim($_POST['desc_ar'] ?? '');
     $activeVal = isset($_POST['is_active']) ? 1 : 0;
     $offerVal = isset($_POST['is_offer']) ? 1 : 0;
+    $stockVal = isset($_POST['stock']) && $_POST['stock'] !== '' ? max(0, (int)$_POST['stock']) : 1;
     if (mb_strlen($name) < 2) $errors[] = 'اكتب اسم المنتج.';
     if (!one_cat($catId, $cats)) $errors[] = 'اختار القسم.';
     if ($price <= 0) $errors[] = 'السعر لازم يكون أكبر من صفر.';
     $img = save_upload($_FILES['image'] ?? [], $errors);
     if (!$errors) {
       if ($id) {
-        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,offer_price=?,old_price=?,is_active=?,is_offer=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
-        $args = [$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $activeVal, $offerVal];
+        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,offer_price=?,old_price=?,is_active=?,is_offer=?,stock=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
+        $args = [$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $activeVal, $offerVal, $stockVal];
         if ($img) $args[] = $img;
         $args[] = $id;
         db()->prepare($sql)->execute($args);
       } else {
-        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,offer_price,old_price,image,is_active,is_offer) VALUES (?,?,?,?,?,?,?,?,?,?)')
-          ->execute([$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal]);
+        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,offer_price,old_price,image,is_active,is_offer,stock) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+          ->execute([$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal, $stockVal]);
         $id = (int)db()->lastInsertId();
       }
       // صور إضافية للمعرض
@@ -109,6 +110,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
           <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$e['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= esc($c['name_ar']) ?></option><?php endforeach; ?>
         </select>
       </label>
+      <label>الكمية المتاحة<input type="number" step="1" min="0" name="stock" value="<?= (int)($e['stock'] ?? 1) ?>"><span class="muted small">0 يعني "خلص" والمنتج مينفعش يتطلب.</span></label>
       <label>السعر (ج.م)<input type="number" step="0.01" min="1" name="price" value="<?= esc($e['price']) ?>" required></label>
       <label>سعر العرض (اختياري — بيظهر في صفحة العروض)<input type="number" step="0.01" min="0" name="offer_price" value="<?= !empty($e['offer_price']) ? esc($e['offer_price']) : '' ?>"></label>
       <label>السعر المشطوب (اختياري — الرقم اللي بيتشطب على صفحة العروض)<input type="number" step="0.01" min="0" name="old_price" value="<?= !empty($e['old_price']) ? esc($e['old_price']) : '' ?>"></label>
@@ -148,7 +150,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
     <p class="muted">لسه مفيش منتجات. أضف أول منتج من الفورم فوق.</p>
   <?php else: ?>
   <table class="table">
-    <thead><tr><th>الصورة</th><th>المنتج</th><th>القسم</th><th>السعر</th><th>الحالة</th><th></th></tr></thead>
+    <thead><tr><th>الصورة</th><th>المنتج</th><th>القسم</th><th>السعر</th><th>الكمية</th><th>الحالة</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($list as $p): ?>
       <tr>
@@ -156,6 +158,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
         <td><?= esc($p['name_ar']) ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
         <td><?= esc($p['cat_name']) ?></td>
         <td><?= money($p['price']) ?></td>
+        <td><?php $sk = (int)($p['stock'] ?? 1); ?><?php if ($sk > 0): ?><b><?= $sk ?></b><?php else: ?><span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?></td>
         <td><span class="badge <?= $p['is_active'] ? 'done' : 'canceled' ?>"><?= $p['is_active'] ? 'ظاهر' : 'مخفي' ?></span><?php if (!empty($p['is_offer'])): ?> <span class="badge">عرض</span><?php endif; ?></td>
         <td><div class="row-actions">
           <a class="btn sm" href="products.php?edit=<?= (int)$p['id'] ?>">تعديل</a>
