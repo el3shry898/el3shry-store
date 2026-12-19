@@ -23,6 +23,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   list($codDep, $codDue) = cod_upfront($grand, $ship);
   $deposit = $old['pay_method'] === 'cod' ? $codDep : 0.0;
   $dueAmt  = $old['pay_method'] === 'cod' ? $codDue : 0.0;
+  // إيصال تحويل فودافون كاش
+  $rf = $_FILES['receipt'] ?? null;
+  $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+  if ($old['pay_method'] === 'vodafone' && !$hasReceipt) $errors[] = 'ارفع صورة إيصال تحويل فودافون كاش.';
+  if ($hasReceipt) {
+    if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = 'فشل رفع صورة الإيصال، جرّب تاني.';
+    elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = 'صورة الإيصال لازم تكون أقل من 6 ميجا.';
+    else {
+      $rext = strtolower(pathinfo($rf['name'], PATHINFO_EXTENSION));
+      if (!in_array($rext, ['jpg', 'jpeg', 'png', 'webp'], true)) $errors[] = 'صورة الإيصال لازم تكون jpg أو png أو webp.';
+    }
+  }
   if (!$errors) {
     $pdo = db(); $pdo->beginTransaction();
     $code = 'E' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
@@ -31,6 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total,shipping,deposit,due) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
     $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $grand, $ship, $deposit, $dueAmt]);
     $oid = (int)$pdo->lastInsertId();
+    if ($hasReceipt && !$errors) {
+      $rdir = __DIR__ . '/uploads/receipts';
+      if (!is_dir($rdir)) { @mkdir($rdir, 0755, true); }
+      if (!is_file($rdir . '/.htaccess')) { @file_put_contents($rdir . '/.htaccess', "Require all denied\nDeny from all\n"); }
+      $rname = 'rcpt_' . bin2hex(random_bytes(8)) . '.' . $rext;
+      if (@move_uploaded_file($rf['tmp_name'], $rdir . '/' . $rname)) {
+        $pdo->prepare('UPDATE orders SET receipt_img=? WHERE id=?')->execute([$rname, $oid]);
+      }
+    }
+    $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'processing']);
     $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty) VALUES (?,?,?,?,?)');
     foreach ($cart['items'] as $it) $ins->execute([$oid, $it['id'], $it['name_ar'], $it['price'], $it['qty']]);
     $pdo->commit();
@@ -43,7 +65,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <h1 class="page-title">إتمام الطلب</h1>
 <?php if ($errors): ?><div class="alert"><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div><?php endif; ?>
-<form method="post" class="checkout">
+<form method="post" class="checkout" enctype="multipart/form-data">
   <section class="panel">
     <h2>بيانات التوصيل</h2>
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -68,6 +90,7 @@ require __DIR__ . '/includes/header.php';
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
       <span><b>الدفع عند الاستلام</b><br><span class="muted small">بتدفع مصاريف الشحن مقدم على فودافون كاش <?= esc(setting('vodafone')) ?>، والباقي كاش للمندوب عند التسليم.</span></span>
     </label>
+    <label>صورة إيصال التحويل (مطلوبة لو اخترت فودافون كاش)<input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote">لو الدفع فودافون كاش، ارفع صورة التحويل عشان نأكد الطلب بسرعة. لو الدفع عند الاستلام مش لازم.</span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span>المنتجات</span><b><?= money($cart['total']) ?></b></div>
