@@ -8,6 +8,13 @@ function db(): PDO {
   $opts = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
   $pdo = new PDO("mysql:host={$c['host']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], $opts);
   if (!$pdo->query("SHOW TABLES LIKE 'products'")->fetch()) install($pdo);
+  // ترقية تلقائية: صور إضافية للمنتج + كود المنتج
+  $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
+    id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
+    sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'sku'")->fetch()) {
+    $pdo->exec("ALTER TABLE products ADD COLUMN sku VARCHAR(40) NULL AFTER name_ar");
+  }
   return $pdo;
 }
 
@@ -17,10 +24,13 @@ function install(PDO $p): void {
     id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(60) NOT NULL UNIQUE, name_ar VARCHAR(80) NOT NULL,
     sort INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1) $t");
   $p->exec("CREATE TABLE products (
-    id INT AUTO_INCREMENT PRIMARY KEY, category_id INT NOT NULL, name_ar VARCHAR(150) NOT NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY, category_id INT NOT NULL, name_ar VARCHAR(150) NOT NULL, sku VARCHAR(40) NULL,
     desc_ar TEXT, price DECIMAL(10,2) NOT NULL, image VARCHAR(150) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id)) $t");
+  $p->exec("CREATE TABLE product_images (
+    id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
+    sort INT NOT NULL DEFAULT 0, INDEX (product_id)) $t");
   $p->exec("CREATE TABLE orders (
     id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(20) NOT NULL, token VARCHAR(40) NOT NULL,
     name VARCHAR(100) NOT NULL, phone VARCHAR(30) NOT NULL, address VARCHAR(300) NOT NULL,
