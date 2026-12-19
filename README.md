@@ -16,3 +16,14 @@
 
 ## الدفع
 فودافون كاش على 01016324674 أو كاش عند الاستلام.
+
+## التشغيل على XAMPP (نسخة محلية)
+
+1. حمّل المشروع وسمّي المجلد `el3shry-store` وحطه جوه `C:\xampp\htdocs`.
+2. افتح XAMPP Control Panel وابتدئ **Apache** و**MySQL**.
+3. افتح `http://localhost/phpmyadmin` واعمل قاعدة بيانات جديدة اسمها `el3shry_store` (ترميز `utf8mb4_unicode_ci`).
+4. من تبويب **Import** اختار الملف `database/el3shry-store.sql` واضغط **Go**.
+5. افتح `http://localhost/el3shry-store` — المتجر هيشتغل على طول بإعدادات XAMPP الافتراضية (مستخدم `root` وباسورد فاضي).
+6. لوحة التحكم: `http://localhost/el3shry-store/admin/` — الإيميل `el3shry80@gmail.com` والباسورد `El3shry@2026` (باسورد محلي افتراضي، غيّره من صفحة "تغيير كلمة السر").
+
+إعدادات السيرفر المباشر بتبقى في `includes/config.local.php` وده مستثنى من GitHub؛ لو الملف مش موجود المشروع بيستخدم قيم XAMPP الافتراضية.
