@@ -32,10 +32,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <form method="post">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <label>البريد الإلكتروني<input type="email" name="email" required autocomplete="username"></label>
-    <label>كلمة المرور<input type="password" name="password" required autocomplete="current-password"></label>
+    <label>كلمة المرور<span class="pw"><input type="password" name="password" required autocomplete="current-password"><button type="button" class="pw-toggle" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.4 4.3"/><path d="M6.5 6.7A17.3 17.3 0 0 0 2 12s3.6 7 10 7a10.8 10.8 0 0 0 4.4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></span></label>
     <button class="btn primary">دخول</button>
   </form>
   <p class="muted small"><a class="ulink" href="../index.php">← رجوع للمتجر</a></p>
 </div>
+<script src="../js/app.js" defer></script>
 </body>
 </html>
