@@ -14,7 +14,7 @@ CREATE TABLE `admins` (
   UNIQUE KEY `email` (`email`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `admins` (`id`,`email`,`name`,`password_hash`,`created_at`) VALUES ('1','el3shry80@gmail.com','إدارة المتجر','$2y$12$Xvf5ELD5S4eK0iwvVYtl9eLvr/k4TTXtFj6.KYMQWfX2rwdOzuDr6','2026-12-19 04:41:04');
+INSERT INTO `admins` (`id`,`email`,`name`,`password_hash`,`created_at`) VALUES ('1','el3shry80@gmail.com','إدارة المتجر','$2y$12$/trCSV99vB7fudgRmXyPuO0iwF2WyXhXbZ.BlsAtta7WWhmPmI00e','2026-12-19 04:41:04');
 
 DROP TABLE IF EXISTS `categories`;
 CREATE TABLE `categories` (
