@@ -24,18 +24,21 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 <link rel="stylesheet" href="../css/style.css?v=20261219z5">
 <script src="../js/app.js" defer></script>
 <style>
-.admin-side{width:252px}
-.admin-side .brand{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px}
-.admin-side .brand img.logo{flex:0 0 auto;width:84px;height:50px}
-.admin-side .brand .brand-name{display:block;font-size:1.3rem;font-weight:700;letter-spacing:.2px;line-height:1;
+.admin-side{width:280px}
+.admin-side .brand{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:100%}
+.admin-side .brand img.logo{width:84px;height:50px;flex:none}
+.admin-side .brand .brand-name{display:block;text-align:center;font-size:1.3rem;font-weight:700;letter-spacing:.2px;line-height:1;
   color:#efe9db;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 @media (max-width:820px){
   .admin-side{width:auto}
+  .admin-side .brand{grid-template-columns:auto 1fr auto}
+  .admin-side .brand::after{content:"";display:block;width:84px;height:1px}
 }
 @media (max-width:480px){
   .admin-side .brand{gap:8px}
   .admin-side .brand img.logo{width:76px;height:45px}
-  .admin-side .brand .brand-name{font-size:1.15rem}
+  .admin-side .brand::after{width:76px}
+  .admin-side .brand .brand-name{font-size:1.2rem}
 }
 </style>
 </head>
