@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($action === 'save') {
     $id = (int)($_POST['id'] ?? 0);
     $name = trim($_POST['name_ar'] ?? '');
+    $sku = trim($_POST['sku'] ?? '');
     $catId = (int)($_POST['category_id'] ?? 0);
     $price = (float)($_POST['price'] ?? 0);
     $desc = trim($_POST['desc_ar'] ?? '');
@@ -37,23 +38,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $img = save_upload($_FILES['image'] ?? [], $errors);
     if (!$errors) {
       if ($id) {
-        $cur = db()->prepare('SELECT image FROM products WHERE id=?'); $cur->execute([$id]); $old = $cur->fetch();
-        $sql = 'UPDATE products SET category_id=?,name_ar=?,desc_ar=?,price=?,is_active=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
-        $args = [$catId, $name, $desc, $price, $activeVal];
+        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,is_active=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
+        $args = [$catId, $name, $sku, $desc, $price, $activeVal];
         if ($img) $args[] = $img;
         $args[] = $id;
         db()->prepare($sql)->execute($args);
       } else {
-        db()->prepare('INSERT INTO products (category_id,name_ar,desc_ar,price,image,is_active) VALUES (?,?,?,?,?,?)')
-          ->execute([$catId, $name, $desc, $price, $img, $activeVal]);
+        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,image,is_active) VALUES (?,?,?,?,?,?,?)')
+          ->execute([$catId, $name, $sku, $desc, $price, $img, $activeVal]);
+        $id = (int)db()->lastInsertId();
+      }
+      // صور إضافية للمعرض
+      $extra = $_FILES['images'] ?? null;
+      if ($extra && isset($extra['name']) && is_array($extra['name'])) {
+        $stMax = db()->prepare('SELECT COALESCE(MAX(sort),0) s FROM product_images WHERE product_id=?'); $stMax->execute([$id]);
+        $sort = (int)$stMax->fetch()['s'];
+        $cnt = count($extra['name']);
+        for ($i = 0; $i < $cnt; $i++) {
+          if (($extra['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
+          $one = ['name' => $extra['name'][$i], 'type' => $extra['type'][$i], 'tmp_name' => $extra['tmp_name'][$i], 'error' => $extra['error'][$i], 'size' => $extra['size'][$i]];
+          $saved = save_upload($one, $errors);
+          if ($saved) { $sort++; db()->prepare('INSERT INTO product_images (product_id,image,sort) VALUES (?,?,?)')->execute([$id, $saved, $sort]); }
+        }
       }
       header('Location: products.php?saved=1'); exit;
     }
-    $editing = ['id' => $id, 'name_ar' => $name, 'category_id' => $catId, 'price' => $price, 'desc_ar' => $desc, 'is_active' => $activeVal, 'image' => $editing['image'] ?? null];
+    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'desc_ar' => $desc, 'is_active' => $activeVal, 'image' => $editing['image'] ?? null];
   }
   if ($action === 'toggle') {
     db()->prepare('UPDATE products SET is_active = 1 - is_active WHERE id=?')->execute([(int)$_POST['id']]);
     header('Location: products.php'); exit;
+  }
+  if ($action === 'imgdel') {
+    db()->prepare('DELETE FROM product_images WHERE id=?')->execute([(int)($_POST['imgid'] ?? 0)]);
+    header('Location: products.php?edit=' . (int)($_POST['pid'] ?? 0)); exit;
   }
   if ($action === 'delete') {
     db()->prepare('DELETE FROM products WHERE id=?')->execute([(int)$_POST['id']]);
@@ -64,7 +82,7 @@ function one_cat(int $id, array $cats): bool { foreach ($cats as $c) if ((int)$c
 
 require __DIR__ . '/includes/header.php';
 $list = db()->query('SELECT p.*, c.name_ar AS cat_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC')->fetchAll();
-$e = $editing ?: ['id' => 0, 'name_ar' => '', 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
+$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحذف.</div><?php endif; ?>
@@ -78,17 +96,32 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'category_id' => $cats[0]['id'] ??
     <input type="hidden" name="id" value="<?= (int)$e['id'] ?>">
     <div class="form-grid">
       <label>اسم المنتج<input name="name_ar" value="<?= esc($e['name_ar']) ?>" required></label>
+      <label>كود المنتج<input name="sku" value="<?= esc($e['sku'] ?? '') ?>" placeholder="مثال: 7297"></label>
       <label>القسم
         <select name="category_id">
           <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$e['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= esc($c['name_ar']) ?></option><?php endforeach; ?>
         </select>
       </label>
       <label>السعر (ج.م)<input type="number" step="0.01" min="1" name="price" value="<?= esc($e['price']) ?>" required></label>
-      <label>الصورة<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp"></label>
+      <label>الصورة الرئيسية<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp"></label>
+      <label>صور إضافية (تقدر تختار أكتر من صورة مرة واحدة)<input type="file" name="images[]" accept=".jpg,.jpeg,.png,.webp" multiple></label>
     </div>
     <label>الوصف<textarea name="desc_ar" rows="3"><?= esc($e['desc_ar']) ?></textarea></label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_active" style="width:auto" <?= $e['is_active'] ? 'checked' : '' ?>> ظاهر في المتجر</label>
     <?php if (!empty($e['image'])): ?><p class="muted small">الصورة الحالية: <?= esc($e['image']) ?></p><?php endif; ?>
+    <?php if (!empty($e['id'])):
+      $gq = db()->prepare('SELECT * FROM product_images WHERE product_id=? ORDER BY sort, id'); $gq->execute([(int)$e['id']]); $gimgs = $gq->fetchAll();
+      if ($gimgs): ?>
+      <p class="muted small">صور المعرض (بالترتيب):</p>
+      <div class="row-actions">
+        <?php foreach ($gimgs as $im): ?>
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <img src="../<?= esc(product_image($im['image'])) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px">
+            <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="imgdel"><input type="hidden" name="imgid" value="<?= (int)$im['id'] ?>"><input type="hidden" name="pid" value="<?= (int)$e['id'] ?>"><button class="btn sm danger">حذف</button></form>
+          </span>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; endif; ?>
     <div class="row-actions">
       <button class="btn primary"><?= $e['id'] ? 'حفظ التعديل' : 'إضافة المنتج' ?></button>
       <?php if ($e['id']): ?><a class="btn" href="products.php">إلغاء</a><?php endif; ?>
@@ -107,7 +140,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'category_id' => $cats[0]['id'] ??
     <?php foreach ($list as $p): ?>
       <tr>
         <td style="width:64px"><img src="../<?= esc(product_image($p['image'])) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px"></td>
-        <td><?= esc($p['name_ar']) ?></td>
+        <td><?= esc($p['name_ar']) ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
         <td><?= esc($p['cat_name']) ?></td>
         <td><?= money($p['price']) ?></td>
         <td><span class="badge <?= $p['is_active'] ? 'done' : 'canceled' ?>"><?= $p['is_active'] ? 'ظاهر' : 'مخفي' ?></span></td>
