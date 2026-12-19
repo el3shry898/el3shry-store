@@ -1,5 +1,0 @@
-# منع تنفيذ أي كود في مجلد الصور
-<FilesMatch "\.(php|phtml|phar|cgi|pl)$">
-  Require all denied
-  Deny from all
-</FilesMatch>
