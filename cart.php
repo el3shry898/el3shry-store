@@ -7,7 +7,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
   if ($action === 'add') {
     $pr = isset($_POST['price']) && $_POST['price'] !== '' ? (float)$_POST['price'] : null;
-    cart_add((int)($_POST['id'] ?? 0), (int)($_POST['qty'] ?? 1), $pr);
+    $pid0 = (int)($_POST['id'] ?? 0);
+    $q0 = max(1, (int)($_POST['qty'] ?? 1));
+    $sp = db()->prepare('SELECT stock FROM products WHERE id=?'); $sp->execute([$pid0]);
+    $sk = (int)($sp->fetch()['stock'] ?? 1);
+    if ($sk > 0) { if ($q0 > $sk) $q0 = $sk; cart_add($pid0, $q0, $pr); }
   }
   if ($action === 'remove') cart_remove((string)($_POST['key'] ?? ''));
   if ($action === 'qty') cart_set_qty((string)($_POST['key'] ?? ''), (int)($_POST['qty'] ?? 0));
