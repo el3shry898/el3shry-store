@@ -158,8 +158,12 @@ form.inline input[type=number]{width:80px}
 }
 
 /* brand mark image */
-.brand img.logo{width:78px;height:46px;background:none;border-radius:0;object-fit:contain}
+.brand img.logo{width:92px;height:54px;background:none;border-radius:0;object-fit:contain}
 .site-header .brand span{font-size:1.05rem;letter-spacing:.3px}
 .login-mark{width:200px;height:auto;display:block;margin:0 auto 12px}
-.admin-side .brand img.logo{width:34px;height:34px}
-@media (max-width:480px){.brand img.logo{width:62px;height:38px}}
+.admin-side .brand img.logo{width:92px;height:54px}
+@media (max-width:480px){.brand img.logo{width:72px;height:42px}}
+
+/* mark stands alone: hide the repeated wordmark next to it */
+.brand span{display:none}
+.brand{align-items:center}
