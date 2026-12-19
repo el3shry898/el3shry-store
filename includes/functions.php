@@ -109,7 +109,7 @@ function product_image(?string $f): string { return $f && is_file(__DIR__ . '/..
 
 // ---------- حالات الطلب ومتابعته ----------
 if (!defined('ORDER_STATUSES')) {
-  define('ORDER_STATUSES', ['processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم']);
+  define('ORDER_STATUSES', ['processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم', 'cancelled' => 'ملغي']);
 }
 function status_label(string $k): string { return ORDER_STATUSES[$k] ?? $k; }
 if (!defined('RETURN_STATUSES')) {
