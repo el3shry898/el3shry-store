@@ -21,13 +21,22 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219z4">
+<link rel="stylesheet" href="../css/style.css?v=20261219z5">
 <script src="../js/app.js" defer></script>
+<style>
+.admin-side .brand{gap:12px}
+.admin-side .brand .brand-name{display:block;font-size:.92rem;font-weight:600;letter-spacing:.6px;line-height:1.15;
+  color:#efe9db;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+@media (max-width:820px){
+  .admin-side .brand{flex-direction:column;align-items:flex-start;gap:4px}
+  .admin-side .brand .brand-name{font-size:.85rem;letter-spacing:.5px}
+}
+</style>
 </head>
 <body>
 <div class="admin-shell">
   <aside class="admin-side">
-    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></div>
+    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-name">el3shry_store</span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
