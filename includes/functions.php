@@ -133,7 +133,7 @@ function status_note(string $k): string {
   return $m[$k] ?? '';
 }
 if (!defined('RETURN_STATUSES')) {
-  define('RETURN_STATUSES', ['review' => 'قيد المراجعة', 'accepted' => 'مقبول', 'received' => 'استلمت القطعة', 'sent' => 'تم إرسال البديل', 'rejected' => 'مرفوض']);
+  define('RETURN_STATUSES', ['review' => 'قيد المراجعة', 'accepted' => 'مقبول', 'received' => 'استلمت القطعة', 'sent' => 'تم إرسال البديل', 'rejected' => 'مرفوض', 'cancelled' => 'ملغي']);
 }
 function ret_status_label(string $k): string { return RETURN_STATUSES[$k] ?? $k; }
 function ret_status_note(string $k): string {
@@ -143,6 +143,7 @@ function ret_status_note(string $k): string {
     'received' => 'استلمنا القطعة وبنفحصها.',
     'sent' => 'البديل اتبعتلك.',
     'rejected' => 'طلب الاستبدال مرفوض. شوف السبب تحت.',
+    'cancelled' => 'الطلب اتلغى بناءً على طلبك.',
   ];
   return $m[$k] ?? '';
 }

@@ -5,12 +5,18 @@ require __DIR__ . '/includes/auth.php';
 require_admin();
 $id = (int)($_GET['req'] ?? 0);
 $n = (int)($_GET['n'] ?? 0);
-$st = db()->prepare('SELECT images FROM return_requests WHERE id=?'); $st->execute([$id]);
+$isReceipt = isset($_GET['receipt']);
+$st = db()->prepare('SELECT images, receipt FROM return_requests WHERE id=?'); $st->execute([$id]);
 $row = $st->fetch();
 if (!$row) { http_response_code(404); exit('مش موجود'); }
-$imgs = json_decode(($row['images'] ?? '[]') ?: '[]', true) ?: [];
-if (!isset($imgs[$n])) { http_response_code(404); exit('مش موجود'); }
-$name = basename((string)$imgs[$n]);
+if ($isReceipt) {
+  $name = basename((string)($row['receipt'] ?? ''));
+  if ($name === '') { http_response_code(404); exit('مش موجود'); }
+} else {
+  $imgs = json_decode(($row['images'] ?? '[]') ?: '[]', true) ?: [];
+  if (!isset($imgs[$n])) { http_response_code(404); exit('مش موجود'); }
+  $name = basename((string)$imgs[$n]);
+}
 $file = __DIR__ . '/../uploads/returns/' . $name;
 if (!is_file($file)) { http_response_code(404); exit('مش موجود'); }
 $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));

@@ -103,7 +103,10 @@ function db(): PDO {
     "ALTER TABLE return_requests ADD COLUMN ship_amount DECIMAL(10,2) NOT NULL DEFAULT 0",
     "ALTER TABLE return_requests ADD COLUMN total_due DECIMAL(10,2) NOT NULL DEFAULT 0",
     "ALTER TABLE return_requests ADD COLUMN amount_confirmed TINYINT(1) NOT NULL DEFAULT 0",
-    "ALTER TABLE return_requests ADD COLUMN admin_note TEXT NULL"
+    "ALTER TABLE return_requests ADD COLUMN admin_note TEXT NULL",
+    "ALTER TABLE return_requests ADD COLUMN receipt VARCHAR(150) NULL",
+    "ALTER TABLE return_requests ADD COLUMN receipt_at DATETIME NULL",
+    "ALTER TABLE return_requests ADD COLUMN cancelled_by VARCHAR(20) NULL"
   ] as $q) { try { $pdo->exec($q); } catch (Throwable $e) {} }
   $pdo->exec("UPDATE return_requests SET status='review' WHERE status IN ('new','')");
   $pdo->exec("UPDATE return_requests SET status='sent' WHERE status='done'");

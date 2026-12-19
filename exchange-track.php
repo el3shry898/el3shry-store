@@ -3,33 +3,85 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 start_session();
 $pageTitle = 'تتبع طلب الاستبدال';
-$code = trim((string)($_GET['code'] ?? $_POST['code'] ?? ''));
-$phone = trim((string)($_GET['phone'] ?? $_POST['phone'] ?? ''));
+$code = trim((string)($_REQUEST['code'] ?? ''));
+$phone = trim((string)($_REQUEST['phone'] ?? ''));
 $isNew = isset($_GET['new']);
-$err = ''; $req = null; $events = [];
-$tries = 0;
+$err = ''; $ok = ''; $req = null; $events = [];
+
+function ex_req_log(int $rid, string $status): void {
+  $st = db()->prepare('SELECT id FROM return_events WHERE req_id=? AND status=? ORDER BY id DESC LIMIT 1');
+  $st->execute([$rid, $status]);
+  $eid = $st->fetchColumn();
+  if ($eid) {
+    db()->prepare('UPDATE return_events SET hidden=1 WHERE req_id=? AND status=? AND id<>?')->execute([$rid, $status, $eid]);
+    db()->prepare('UPDATE return_events SET hidden=0 WHERE id=?')->execute([$eid]);
+    return;
+  }
+  db()->prepare('INSERT INTO return_events (req_id, status) VALUES (?,?)')->execute([$rid, $status]);
+}
 
 if ($code !== '' && $phone !== '') {
-  $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
-  $st = db()->prepare('SELECT COUNT(*) c FROM track_tries WHERE ip=? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
-  $st->execute([$ip]); $tries = (int)($st->fetch()['c'] ?? 0);
-  if ($tries >= 8) {
-    $err = 'محاولات كتير على نفس الجهاز. استنى ربع ساعة وجرب تاني.';
+  $st = db()->prepare('SELECT * FROM return_requests WHERE req_no=? LIMIT 1');
+  $st->execute([strtoupper($code)]);
+  $r = $st->fetch();
+  if ($r && norm_phone($r['phone']) === norm_phone($phone)) {
+    $req = $r;
   } else {
-    $st = db()->prepare('SELECT * FROM return_requests WHERE req_no=? LIMIT 1');
-    $st->execute([strtoupper($code)]);
-    $r = $st->fetch();
-    if ($r && norm_phone($r['phone']) === norm_phone($phone)) {
-      $req = $r;
-      $ev = db()->prepare('SELECT * FROM return_events WHERE req_id=? AND hidden=0 ORDER BY id');
-      $ev->execute([$r['id']]);
-      $events = $ev->fetchAll();
-      if (!$events) $events = [['status' => $r['status'], 'created_at' => $r['created_at']]];
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    db()->prepare('INSERT INTO track_tries (ip) VALUES (?)')->execute([$ip]);
+    $err = 'مفيش طلب استبدال بالكود والرقم دول. اتأكد من رقم طلب الاستبدال ورقم الموبايل.';
+  }
+}
+
+if ($req && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  csrf_check();
+  $act = (string)($_POST['action'] ?? '');
+  if ($act === 'cancel') {
+    if (!in_array($req['status'], ['review', 'accepted'], true)) {
+      $err = 'مينفعش تلغي الطلب في حالته الحالية. كلمنا على واتساب لو محتاج مساعدة.';
     } else {
-      db()->prepare('INSERT INTO track_tries (ip) VALUES (?)')->execute([$ip]);
-      $err = 'مفيش طلب استبدال بالكود والرقم دول. اتأكد من رقم طلب الاستبدال ورقم الموبايل.';
+      db()->prepare('UPDATE return_requests SET status=?, cancelled_by=? WHERE id=?')->execute(['cancelled', 'customer', $req['id']]);
+      ex_req_log((int)$req['id'], 'cancelled');
+      $ok = 'تم إلغاء طلب الاستبدال.';
+      $st = db()->prepare('SELECT * FROM return_requests WHERE id=?'); $st->execute([$req['id']]); $req = $st->fetch();
     }
   }
+  if ($act === 'receipt' && $req['status'] !== 'cancelled' && $req['status'] !== 'rejected') {
+    $f = $_FILES['receipt'] ?? null;
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+      $err = 'اختار صورة الإيصال الأول.';
+    } elseif ($f['error'] !== UPLOAD_ERR_OK) {
+      $err = 'فشل رفع الإيصال، جرّب تاني.';
+    } elseif ($f['size'] > 6 * 1024 * 1024) {
+      $err = 'الإيصال لازم يكون أقل من 6 ميجا.';
+    } else {
+      $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+      if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+        $err = 'الإيصال لازم يكون صورة jpg أو png أو webp.';
+      } else {
+        $dir = __DIR__ . '/uploads/returns';
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
+        $nm = 'rcp_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $nm)) {
+          $err = 'فشل حفظ الإيصال.';
+        } else {
+          $old = (string)($req['receipt'] ?? '');
+          if ($old !== '' && is_file($dir . '/' . basename($old))) @unlink($dir . '/' . basename($old));
+          db()->prepare('UPDATE return_requests SET receipt=?, receipt_at=NOW() WHERE id=?')->execute([$nm, $req['id']]);
+          $ok = 'تم رفع الإيصال.';
+          $st = db()->prepare('SELECT * FROM return_requests WHERE id=?'); $st->execute([$req['id']]); $req = $st->fetch();
+        }
+      }
+    }
+  }
+}
+
+if ($req) {
+  $ev = db()->prepare('SELECT * FROM return_events WHERE req_id=? AND hidden=0 ORDER BY id');
+  $ev->execute([$req['id']]);
+  $events = $ev->fetchAll();
+  if (!$events) $events = [['status' => $req['status'], 'created_at' => $req['created_at']]];
 }
 require __DIR__ . '/includes/header.php';
 ?>
@@ -45,6 +97,8 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <?php if ($req): $cur = $req['status']; ?>
+  <?php if ($ok): ?><div class="note-box" style="background:#f2fbf4;border-color:#bfe3c8"><?= esc($ok) ?></div><?php endif; ?>
+  <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <div class="panel">
     <p class="muted small" style="margin:0 0 6px">حالة طلب الاستبدال</p>
     <h2 style="margin:0 0 4px"><span class="badge <?= esc($cur) ?>"><?= esc(ret_status_label($cur)) ?></span></h2>
@@ -83,6 +137,49 @@ require __DIR__ . '/includes/header.php';
       <p class="muted small" style="margin:10px 0 0">الشحن علينا لأن العيب من عندنا. الاسترجاع بيتأكد بعد ما نستلم القطعة ونفحصها.</p>
     <?php endif; ?>
   </div>
+
+  <?php if ($cur === 'accepted'): $due = (float)$req['total_due']; ?>
+    <div class="panel">
+      <h2>دفع فرق السعر</h2>
+      <?php if ((int)($req['amount_confirmed'] ?? 0) !== 1): ?>
+        <p class="muted">المبلغ لسه بيتأكد بعد المراجعة. هيتظهر هنا أول ما يتأكد.</p>
+      <?php elseif ($due <= 0): ?>
+        <p>مفيش مبلغ مطلوب منك. هنكمل استلام القطعة والبديل.</p>
+      <?php else: ?>
+        <p>المطلوب دفعه: <b><?= money($due) ?></b></p>
+        <div class="pay-num">
+          <span class="muted small" style="display:block">رقم فودافون كاش</span>
+          <b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b>
+          <button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button>
+        </div>
+        <?php if (!empty($req['receipt'])): ?>
+          <p style="margin-top:12px"><span class="badge accepted">إيصال ✓</span> <span class="muted small">وصلنا إيصال التحويل، شكرًا.</span></p>
+        <?php endif; ?>
+        <form method="post" enctype="multipart/form-data" style="margin-top:12px">
+          <input type="hidden" name="csrf" value="<?= csrf() ?>">
+          <input type="hidden" name="action" value="receipt">
+          <input type="hidden" name="code" value="<?= esc($req['req_no']) ?>">
+          <input type="hidden" name="phone" value="<?= esc(norm_phone($req['phone'])) ?>">
+          <label><?= !empty($req['receipt']) ? 'تغيير صورة الإيصال' : 'صورة إيصال التحويل' ?><input type="file" name="receipt" accept="image/*" required></label>
+          <button class="btn primary">ارفع الإيصال</button>
+        </form>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+
+  <?php if (in_array($cur, ['review', 'accepted'], true)): ?>
+    <div class="panel">
+      <h2>إلغاء الطلب</h2>
+      <p class="muted small">تقدر تلغي طلب الاستبدال طول ما هو قيد المراجعة أو مقبول. بعد استلام القطعة مينفعش يتلغي.</p>
+      <form method="post" onsubmit="return confirm('متأكد إنك عايز تلغي طلب الاستبدال؟')">
+        <input type="hidden" name="csrf" value="<?= csrf() ?>">
+        <input type="hidden" name="action" value="cancel">
+        <input type="hidden" name="code" value="<?= esc($req['req_no']) ?>">
+        <input type="hidden" name="phone" value="<?= esc(norm_phone($req['phone'])) ?>">
+        <button class="btn sm danger">إلغاء طلب الاستبدال</button>
+      </form>
+    </div>
+  <?php endif; ?>
 <?php else: ?>
   <div class="panel">
     <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>

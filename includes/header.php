@@ -48,6 +48,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
       <a class="offer-link <?= $self === 'offers.php' ? 'active' : '' ?>" href="offers.php">العروض</a>
       <?php foreach ($cats as $c): ?><a class="<?= ($self === 'category.php' && $curSlug === $c['slug']) ? 'active' : '' ?>" href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?></a><?php endforeach; ?>
       <a class="track-link <?= $self === 'track.php' ? 'active' : '' ?>" href="track.php">تتبع الطلب</a>
+      <a class="ex-link <?= in_array($self, ['exchange.php', 'exchange-track.php'], true) ? 'active' : '' ?>" href="exchange.php">استبدال</a>
     </nav>
     <a class="track-btn" href="track.php" aria-label="تتبع الطلب" title="تتبع الطلب"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="track-lbl">تتبع الطلب</span></a>
     <a class="cart-btn" href="cart.php">السلة <span class="count"><?= cart_count() ?></span></a>
