@@ -13,13 +13,21 @@ $items = db()->prepare('SELECT * FROM order_items WHERE order_id=?'); $items->ex
 $waLines = [];
 $waLines[] = 'طلب جديد رقم ' . $order['code'];
 foreach ($items as $it) $waLines[] = '- ' . $it['name'] . ' × ' . $it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+$waLines[] = 'المنتجات: ' . money($order['total'] - (float)$order['shipping']);
+$waLines[] = 'الشحن: ' . ((float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني');
 $waLines[] = 'الإجمالي: ' . money($order['total']);
 $waLines[] = 'الاسم: ' . $order['name'];
 $waLines[] = 'الموبايل: ' . $order['phone'];
 if (!empty($order['phone2'])) $waLines[] = 'موبايل تاني: ' . $order['phone2'];
 $waLines[] = 'المحافظة: ' . gov_name($order['governorate']);
 $waLines[] = 'العنوان: ' . $order['address'];
-$waLines[] = 'الدفع: ' . ($order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام');
+$isCod = $order['pay_method'] === 'cod';
+$dep = (float)($order['deposit'] ?? 0); $due = (float)($order['due'] ?? 0);
+$waLines[] = 'الدفع: ' . ($isCod ? 'كاش عند الاستلام' : 'فودافون كاش');
+if ($isCod && $dep > 0) {
+  $waLines[] = 'مقدم الشحن (فودافون كاش): ' . money($dep);
+  $waLines[] = 'الباقي عند الاستلام: ' . money($due);
+}
 if (!empty($order['extra'])) $waLines[] = 'تفاصيل زيادة: ' . $order['extra'];
 if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
 ?>
@@ -40,7 +48,17 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
       <?php endforeach; ?>
     </tbody>
   </table>
-  <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
+  <div class="sum">
+    <div class="sum-row"><span>المنتجات</span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
+    <div class="sum-row"><span>الشحن</span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني' ?></b></div>
+    <div class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></div>
+  </div>
+  <?php if ($isCod && $dep > 0): ?>
+    <div class="sum">
+      <div class="sum-row"><span>مقدم الشحن (فودافون كاش)</span><b><?= money($dep) ?></b></div>
+      <div class="sum-row"><span>الباقي عند الاستلام</span><b><?= money($due) ?></b></div>
+    </div>
+  <?php endif; ?>
   <p>الدفع: <b><?= $order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام' ?></b></p>
   <?php if (!empty($order['phone2'])): ?><p>موبايل تاني: <b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
   <?php if (!empty($order['extra'])): ?><div class="note-box"><b>تفاصيل زيادة</b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
@@ -54,8 +72,21 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
         <li>ابعت صورة التحويل على واتساب على نفس الرقم، وهنأكد الطلب فورًا.</li>
       </ol>
     </div>
+  <?php elseif ($isCod): ?>
+    <div class="note-box">
+      <b>تعليمات الدفع عند الاستلام</b>
+      <?php if ($dep > 0): ?>
+      <ol>
+        <li>حوّل مقدم الشحن <b><?= money($dep) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>.</li>
+        <li>ابعت صورة التحويل على واتساب على نفس الرقم مع رقم الطلب <b><?= esc($order['code']) ?></b>.</li>
+        <li>الباقي <b><?= money($due) ?></b> بتدفعه كاش للمندوب وقت التسليم.</li>
+      </ol>
+      <?php else: ?>
+      <p>الشحن مجاني على الطلب ده، فمفيش مقدم — الإجمالي <b><?= money($due) ?></b> بتدفعه كاش للمندوب عند التسليم.</p>
+      <?php endif; ?>
+    </div>
   <?php else: ?>
-    <p class="muted"><?= esc(setting('shipping_note')) ?></p>
+    <p class="muted">الشحن حسب المحافظة ومحسوب في الإجمالي، والدفع كاش للمندوب.</p>
   <?php endif; ?>
   <p class="muted small">احتفظ برقم الطلب <?= esc($order['code']) ?> للمتابعة.</p>
 </div>
