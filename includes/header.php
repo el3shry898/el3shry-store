@@ -37,6 +37,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <link rel="stylesheet" href="css/style3.css?v=20261219b2">
+<link rel="stylesheet" href="css/search.css?v=20261220a">
 </head>
 <body class="lang-<?= current_lang() ?>">
 <header class="site-header">
@@ -51,9 +52,16 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
       <a class="track-link <?= $self === 'track.php' ? 'active' : '' ?>" href="track.php"><?= esc(t('nav_track')) ?></a>
       <a class="ex-link <?= in_array($self, ['exchange.php', 'exchange-track.php'], true) ? 'active' : '' ?>" href="exchange.php"><?= esc(t('nav_exchange')) ?></a>
     </nav>
-    <a class="track-btn" href="track.php" aria-label="<?= esc(t('nav_track')) ?>" title="<?= esc(t('nav_track')) ?>"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="track-lbl"><?= esc(t('nav_track')) ?></span></a>
+    <button class="search-btn" type="button" aria-label="<?= esc(L('بحث', 'Search')) ?>" title="<?= esc(L('بحث', 'Search')) ?>" aria-expanded="false" onclick="var h=this.closest('.site-header'); var on=h.classList.toggle('search-open'); this.setAttribute('aria-expanded', on?'true':'false'); var i=h.querySelector('.search-panel input[name=q]'); if(on&&i){i.focus();}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <a class="lang-btn" href="lang-switch.php?set=<?= is_en() ? 'ar' : 'en' ?>&back=<?= rawurlencode(basename($_SERVER['SCRIPT_NAME'] ?? 'index.php') . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')) ?>" title="<?= is_en() ? 'العربية' : 'English' ?>"><?= is_en() ? 'AR' : 'EN' ?></a>
     <a class="cart-btn" href="cart.php"><?= esc(t('nav_cart')) ?> <span class="count"><?= cart_count() ?></span></a>
+  </div>
+  <div class="search-panel">
+    <form action="search.php" method="get" role="search">
+      <input type="search" name="q" value="<?= esc($_GET['q'] ?? '') ?>" placeholder="<?= esc(L('ابحث عن منتج…', 'Search products…')) ?>" aria-label="<?= esc(L('بحث', 'Search')) ?>">
+      <?php if ($self === 'category.php' && $curSlug !== ''): ?><input type="hidden" name="cat" value="<?= esc($curSlug) ?>"><?php endif; ?>
+      <button class="btn primary" type="submit"><?= esc(L('بحث', 'Search')) ?></button>
+    </form>
   </div>
 </header>
 <main class="wrap">
