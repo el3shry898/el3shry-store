@@ -6,6 +6,10 @@ function db(): PDO {
   $c = require __DIR__ . '/config.php';
   if (!empty($c['debug'])) { ini_set('display_errors', '1'); error_reporting(E_ALL); }
   $opts = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
+  if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+  }
   $pdo = new PDO("mysql:host={$c['host']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], $opts);
   if (!$pdo->query("SHOW TABLES LIKE 'products'")->fetch()) install($pdo);
   // ترقية تلقائية: صور إضافية للمنتج + كود المنتج
@@ -37,6 +41,9 @@ function db(): PDO {
     $pdo->exec("ALTER TABLE orders ADD COLUMN deposit DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER total, ADD COLUMN due DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER deposit");
   }
   $pdo->exec("INSERT IGNORE INTO settings (k,v) VALUES ('free_ship_threshold','500')");
+  if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'offer_price'")->fetch()) {
+    $pdo->exec("ALTER TABLE products ADD COLUMN offer_price DECIMAL(10,2) NULL AFTER old_price");
+  }
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'old_price'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN old_price DECIMAL(10,2) NULL AFTER price");
   }
@@ -53,7 +60,7 @@ function install(PDO $p): void {
     sort INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1) $t");
   $p->exec("CREATE TABLE products (
     id INT AUTO_INCREMENT PRIMARY KEY, category_id INT NOT NULL, name_ar VARCHAR(150) NOT NULL, sku VARCHAR(40) NULL,
-    desc_ar TEXT, price DECIMAL(10,2) NOT NULL, old_price DECIMAL(10,2) NULL, image VARCHAR(150) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, is_offer TINYINT(1) NOT NULL DEFAULT 0,
+    desc_ar TEXT, price DECIMAL(10,2) NOT NULL, offer_price DECIMAL(10,2) NULL, old_price DECIMAL(10,2) NULL, image VARCHAR(150) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, is_offer TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id)) $t");
   $p->exec("CREATE TABLE product_images (
