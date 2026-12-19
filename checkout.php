@@ -5,7 +5,10 @@ start_session();
 $cart = cart_items();
 if (!$cart['items']) { header('Location: cart.php'); exit; }
 $errors = [];
+$allOffers = ship_free($cart['total']);
+$fees = shipping_map();
 $old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => 'cairo', 'extra' => '', 'pay_method' => 'vodafone'];
+list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0)), $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   foreach ($old as $k => $v) $old[$k] = trim((string)($_POST[$k] ?? $v));
@@ -15,13 +18,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (mb_strlen($old['address']) < 10) $errors[] = 'اكتب العنوان بالتفصيل.';
   if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = 'اختار المحافظة.';
   if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = 'اختار طريقة الدفع.';
+  $ship = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0);
+  $grand = $cart['total'] + $ship;
+  list($codDep, $codDue) = cod_upfront($grand, $ship);
+  $deposit = $old['pay_method'] === 'cod' ? $codDep : 0.0;
+  $dueAmt  = $old['pay_method'] === 'cod' ? $codDue : 0.0;
   if (!$errors) {
     $pdo = db(); $pdo->beginTransaction();
     $code = 'E' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
     $token = bin2hex(random_bytes(12));
     $phone2 = $old['phone2'] !== '' ? preg_replace('/\s+/', '', $old['phone2']) : null;
-    $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total) VALUES (?,?,?,?,?,?,?,?,?,?)');
-    $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $cart['total']]);
+    $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total,shipping,deposit,due) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $grand, $ship, $deposit, $dueAmt]);
     $oid = (int)$pdo->lastInsertId();
     $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty) VALUES (?,?,?,?,?)');
     foreach ($cart['items'] as $it) $ins->execute([$oid, $it['id'], $it['name_ar'], $it['price'], $it['qty']]);
@@ -58,9 +66,50 @@ require __DIR__ . '/includes/header.php';
     </label>
     <label class="radio">
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
-      <span><b>الدفع عند الاستلام</b><br><span class="muted small"><?= esc(setting('shipping_note')) ?></span></span>
+      <span><b>الدفع عند الاستلام</b><br><span class="muted small">بتدفع مصاريف الشحن مقدم على فودافون كاش <?= esc(setting('vodafone')) ?>، والباقي كاش للمندوب عند التسليم.</span></span>
     </label>
-    <div class="cart-total"><span>الإجمالي: <b><?= money($cart['total']) ?></b></span><button class="btn primary">تأكيد الطلب</button></div>
+    <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
+    <div class="sum">
+      <div class="sum-row"><span>المنتجات</span><b><?= money($cart['total']) ?></b></div>
+      <div class="sum-row"><span>الشحن (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipVal"><?= $allOffers ? 'مجاني' : money($shipNow) ?></b></div>
+      <div class="sum-row cod-only" id="depRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span>مقدم الشحن (فودافون كاش)</span><b id="depVal"><?= money($codDep) ?></b></div>
+      <div class="sum-row cod-only" id="dueRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span>الباقي عند الاستلام</span><b id="dueVal"><?= money($codDue) ?></b></div>
+      <div class="cart-total"><span>الإجمالي: <b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary">تأكيد الطلب</button></div>
+    </div>
+    <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>">الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.</p>
+    <?php if ($allOffers): ?><p class="ship-note free">الشحن مجاني — إجمالي المنتجات فوق <?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
   </section>
 </form>
+<script>
+(function () {
+  var fees = <?= json_encode(array_reduce(GOVS, function ($c, $g) use ($fees) { $c[$g[0]] = ['name' => $g[1], 'fee' => $fees[$g[0]] ?? 0]; return $c; }, []), JSON_UNESCAPED_UNICODE) ?>;
+  var allOffers = <?= $allOffers ? 'true' : 'false' ?>;
+  var items = <?= json_encode((float)$cart['total']) ?>;
+
+  var sel = document.querySelector('select[name="governorate"]');
+  if (!sel) return;
+  function fmt(n) { return n.toFixed(2) + ' ج.م'; }
+  function isCod0() { var r = document.querySelector('input[name="pay_method"]:checked'); return r && r.value === 'cod'; }
+  function upd() {
+    var row = fees[sel.value] || { name: '', fee: 0 };
+    var ship = allOffers ? 0 : row.fee;
+    var grand = items + ship;
+    document.getElementById('govName').textContent = row.name;
+    document.getElementById('shipVal').textContent = allOffers ? 'مجاني' : fmt(ship);
+    document.getElementById('grandVal').textContent = fmt(grand);
+    var dep = ship;
+    document.getElementById('depVal').textContent = fmt(dep);
+    document.getElementById('dueVal').textContent = fmt(grand - dep);
+    var note = document.getElementById('codFreeNote');
+    if (note) note.style.display = (isCod0() && ship === 0) ? '' : 'none';
+    var isCod = isCod0();
+    document.getElementById('depRow').style.display = isCod ? '' : 'none';
+    document.getElementById('dueRow').style.display = isCod ? '' : 'none';
+  }
+  sel.addEventListener('change', upd);
+  var radios = document.querySelectorAll('input[name="pay_method"]');
+  for (var i = 0; i < radios.length; i++) radios[i].addEventListener('change', upd);
+  upd();
+})();
+</script>
 <?php require __DIR__ . '/includes/footer.php'; ?>
