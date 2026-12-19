@@ -13,12 +13,14 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <title><?= esc($pageTitle) ?> | <?= esc(setting('store_name', 'El3shry Store')) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261219">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="css/style.css?v=20261219cb">
 </head>
 <body>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href="index.php"><span class="logo">E</span><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></a>
+    <a class="brand" href="index.php"><img class="logo" src="img/mark-gold.png" alt="El3shry Store"><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></a>
     <nav class="nav">
       <a href="index.php">الرئيسية</a>
       <?php foreach ($cats as $c): ?><a href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?></a><?php endforeach; ?>
