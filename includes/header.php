@@ -15,7 +15,7 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261219gb">
+<link rel="stylesheet" href="css/style.css?v=20261219i">
 </head>
 <body>
 <header class="site-header">
