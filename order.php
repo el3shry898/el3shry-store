@@ -16,10 +16,12 @@ foreach ($items as $it) $waLines[] = '- ' . $it['name'] . ' × ' . $it['qty'] . 
 $waLines[] = 'الإجمالي: ' . money($order['total']);
 $waLines[] = 'الاسم: ' . $order['name'];
 $waLines[] = 'الموبايل: ' . $order['phone'];
+if (!empty($order['phone2'])) $waLines[] = 'موبايل تاني: ' . $order['phone2'];
 $waLines[] = 'المحافظة: ' . gov_name($order['governorate']);
 $waLines[] = 'العنوان: ' . $order['address'];
 $waLines[] = 'الدفع: ' . ($order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام');
-if ($order['note']) $waLines[] = 'ملاحظات: ' . $order['note'];
+if (!empty($order['extra'])) $waLines[] = 'تفاصيل زيادة: ' . $order['extra'];
+if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
 ?>
 <div class="panel center">
   <h1>تم استلام طلبك ✅</h1>
@@ -40,6 +42,8 @@ if ($order['note']) $waLines[] = 'ملاحظات: ' . $order['note'];
   </table>
   <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
   <p>الدفع: <b><?= $order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام' ?></b></p>
+  <?php if (!empty($order['phone2'])): ?><p>موبايل تاني: <b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
+  <?php if (!empty($order['extra'])): ?><div class="note-box"><b>تفاصيل زيادة</b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
   <?php if ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box">
       <b>تعليمات فودافون كاش</b>
