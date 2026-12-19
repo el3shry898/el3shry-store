@@ -15,7 +15,7 @@ $newOrders = (int)db()->query("SELECT COUNT(*) c FROM orders WHERE status='new'"
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219fb">
+<link rel="stylesheet" href="../css/style.css?v=20261219i">
 <script src="../js/app.js" defer></script>
 </head>
 <body>
