@@ -29,6 +29,7 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 .admin-side .brand img.logo{width:84px;height:50px;flex:none}
 .admin-side .brand .brand-name{display:block;width:100%;text-align:center;font-size:1.35rem;font-weight:700;letter-spacing:2px;
   line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.admin-side .brand .brand-name span{display:inline}
 .admin-side .brand .brand-name .bn-g{color:#e9c96b}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
   .admin-side .brand .brand-name .bn-g{background:linear-gradient(180deg,#f8e8b0 0%,#e3c05a 45%,#b8871f 100%);
