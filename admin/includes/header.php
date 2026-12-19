@@ -8,6 +8,8 @@ $newRets = (int)db()->query("SELECT COUNT(*) c FROM return_requests WHERE status
 $lastLogin = (string)setting('last_admin_login', '');
 $failedLogins = (int)db()->query("SELECT COUNT(*) c FROM login_tries WHERE ok=0 AND created_at > '" . ($lastLogin !== '' ? $lastLogin : '1970-01-01 00:00:00') . "'")->fetch()['c'];
 $pendingReviews = (int)db()->query("SELECT COUNT(*) c FROM product_reviews WHERE status='pending'")->fetch()['c'];
+$pendingDrafts = 0;
+try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts WHERE status='draft'")->fetch()['c']; } catch (Throwable $e) {}
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -31,6 +33,7 @@ $pendingReviews = (int)db()->query("SELECT COUNT(*) c FROM product_reviews WHERE
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
     <a class="<?= $active === 'returns' ? 'active' : '' ?>" href="returns.php">طلبات الاستبدال<?= $newRets ? ' (' . $newRets . ')' : '' ?></a>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
+    <a class="<?= $active === 'drafts' ? 'active' : '' ?>" href="drafts.php">مسودات المنتجات<?= $pendingDrafts ? ' (' . $pendingDrafts . ')' : '' ?></a>
     <a class="<?= $active === 'cats' ? 'active' : '' ?>" href="categories.php">الأقسام</a>
     <a class="<?= $active === 'shipping' ? 'active' : '' ?>" href="shipping.php">الشحن</a>
     <a class="<?= $active === 'settings' ? 'active' : '' ?>" href="settings.php">الإعدادات</a>
