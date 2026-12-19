@@ -340,3 +340,12 @@ form.inline input[type=number]{width:80px}
   .site-header .bar .track-btn svg{width:17px;height:17px}
   .site-header .bar .track-btn .track-lbl{font-size:9px;line-height:1.1;color:#cfcac0;white-space:nowrap}
 }
+
+/* مشاركة المنتج */
+.share-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.share-row .btn{flex:1 1 auto;min-width:150px}
+
+/* التقييمات */
+.rev-list{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.rev{border:1px solid #eee7da;border-radius:12px;padding:10px 12px;background:#fffdf8}
+.review-form{display:flex;flex-direction:column;gap:8px;max-width:520px}
