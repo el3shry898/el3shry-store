@@ -211,3 +211,28 @@ form.inline input[type=number]{width:80px}
 @media (max-width:480px){.ship-grid{grid-template-columns:1fr 1fr}}
 
 .old-price{display:inline-block;margin-inline-start:8px;color:#9a9a9a;text-decoration:line-through;font-weight:400;font-size:.85em}
+
+
+/* navbar V2: اللوجو في النص، الكارتة في طرف والقائمة في الطرف التاني */
+.site-header .bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;height:66px}
+.site-header .bar .brand{grid-column:2;grid-row:1;justify-self:center}
+.site-header .bar .nav{grid-column:1;grid-row:1;justify-self:start;justify-content:flex-start;flex:none;overflow:visible}
+.site-header .bar .cart-btn{grid-column:3;grid-row:1;justify-self:end;margin:0}
+.menu-btn{display:none}
+@media (max-width:820px){
+  .site-header .bar{grid-template-columns:auto 1fr auto;height:auto;gap:10px;padding:10px 0}
+  .site-header .bar .menu-btn{display:inline-flex;align-items:center;justify-content:center;grid-column:1;grid-row:1;justify-self:start;background:none;border:0;color:#cfcac0;font-size:22px;line-height:1;padding:6px 4px;cursor:pointer}
+  .site-header .bar .brand{grid-column:2;grid-row:1;justify-self:center}
+  .site-header .bar .cart-btn{grid-column:3;grid-row:1;justify-self:end}
+  .site-header .bar .nav{grid-column:1/-1;grid-row:2;width:100%;justify-content:center;gap:12px;padding-bottom:6px;overflow-x:auto}
+  .site-header .bar .nav.collapsed{display:none}
+}
+
+@media (max-width:820px){
+  .site-header .bar .nav a{font-size:13px}
+  .site-header .bar .nav{gap:10px}
+}
+@media (max-width:480px){
+  .site-header .bar .nav a{font-size:12px}
+  .site-header .bar .nav{gap:8px}
+}
