@@ -12,10 +12,11 @@ $products = db()->query('SELECT * FROM products WHERE is_offer=1 AND is_active=1
 <?php else: ?>
 <div class="grid">
   <?php foreach ($products as $p): ?>
-    <a class="card product" href="product.php?id=<?= (int)$p['id'] ?>">
+    <a class="card product" href="product.php?id=<?= (int)$p['id'] ?>&o=1">
       <span class="offer-badge">عرض</span>
       <img src="<?= esc(product_image($p['image'])) ?>" alt="<?= esc($p['name_ar']) ?>">
-      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($p['price']) ?></span><?php $op = old_price_of($p); if ($op): ?><span class="old-price"><?= money($op) ?></span><?php endif; ?></div>
+      <?php $opx = offer_price_of($p); $struck = old_price_of($p); ?>
+      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($opx !== null ? $opx : $p['price']) ?></span><?php if ($struck): ?><span class="old-price"><?= money($struck) ?></span><?php endif; ?></div>
     </a>
   <?php endforeach; ?>
 </div>
