@@ -7,11 +7,20 @@ $st = db()->prepare('SELECT * FROM categories WHERE slug=? AND is_active=1'); $s
 $cat = $st->fetch();
 $pageTitle = $cat ? cname($cat) : t('cat_missing');
 require __DIR__ . '/includes/header.php';
-if (!$cat) { http_response_code(404); echo '<p class="muted">القسم ده مش موجود.</p>'; require __DIR__ . '/includes/footer.php'; exit; }
-$ps = db()->prepare('SELECT * FROM products WHERE category_id=? AND is_active=1 ORDER BY id DESC'); $ps->execute([$cat['id']]);
+if (!$cat) { http_response_code(404); echo '<p class="muted">' . esc(L('القسم ده مش موجود.', 'This category was not found.')) . '</p>'; require __DIR__ . '/includes/footer.php'; exit; }
+$per = 24;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$cnt = db()->prepare('SELECT COUNT(*) FROM products WHERE category_id=? AND is_active=1'); $cnt->execute([$cat['id']]);
+$total = (int)$cnt->fetchColumn();
+$pages = max(1, (int)ceil($total / $per));
+if ($page > $pages) $page = $pages;
+$off = ($page - 1) * $per;
+$ps = db()->prepare("SELECT * FROM products WHERE category_id=? AND is_active=1 ORDER BY id DESC LIMIT $per OFFSET $off"); $ps->execute([$cat['id']]);
 $products = $ps->fetchAll();
+$qbase = 'category.php?slug=' . rawurlencode($cat['slug']);
 ?>
 <h1 class="page-title"><?= esc(cname($cat)) ?></h1>
+<?php if ($total > 0): ?><p class="muted small"><?= (int)$total ?> <?= esc(t('product_count')) ?><?php if ($pages > 1): ?> · <?= esc(L('صفحة', 'Page')) ?> <?= (int)$page ?> / <?= (int)$pages ?><?php endif; ?></p><?php endif; ?>
 <?php if (!$products): ?>
   <p class="muted"><?= esc(t('cat_empty')) ?></p>
 <?php else: ?>
@@ -23,5 +32,19 @@ $products = $ps->fetchAll();
     </a>
   <?php endforeach; ?>
 </div>
+<?php endif; ?>
+<?php if ($pages > 1): ?>
+<nav class="pager" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:18px 0 4px">
+  <?php if ($page > 1): ?><a class="btn sm" href="<?= esc($qbase) ?>&page=<?= (int)($page - 1) ?>"><?= esc(L('السابق', 'Previous')) ?></a><?php endif; ?>
+  <?php
+    $from = max(1, $page - 2); $to = min($pages, $page + 2);
+    if ($from > 1) { echo '<a class="btn sm" href="' . esc($qbase) . '&page=1">1</a>'; if ($from > 2) echo '<span class="muted">…</span>'; }
+    for ($i = $from; $i <= $to; $i++) {
+      echo '<a class="btn sm' . ($i === $page ? ' primary' : '') . '" href="' . esc($qbase) . '&page=' . $i . '">' . $i . '</a>';
+    }
+    if ($to < $pages) { if ($to < $pages - 1) echo '<span class="muted">…</span>'; echo '<a class="btn sm" href="' . esc($qbase) . '&page=' . $pages . '">' . $pages . '</a>'; }
+  ?>
+  <?php if ($page < $pages): ?><a class="btn sm" href="<?= esc($qbase) ?>&page=<?= (int)($page + 1) ?>"><?= esc(L('التالي', 'Next')) ?></a><?php endif; ?>
+</nav>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

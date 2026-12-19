@@ -112,9 +112,12 @@ $byStatus = []; foreach ($counts as $c) $byStatus[$c['status']] = (int)$c['n'];
                     <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$d['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= esc($c['name_ar']) ?></option><?php endforeach; ?>
                   </select>
                 </label>
-                <label>سعر البيع (ج.م) — مطلوب للنشر<input type="number" step="0.01" min="1" name="price" value=""></label>
+                <label>سعر البيع (ج.م) — مطلوب للنشر<input type="number" step="0.01" min="1" name="price" value="">
+                  <?php if (!empty($d['price_note'])): ?><span class="muted small" style="color:#b45309;font-weight:700">⚠ <?= esc($d['price_note']) ?></span><?php endif; ?>
+                </label>
               </div>
               <p class="muted small" style="margin:0">
+                <?php if (!empty($d['note'])): ?><span class="badge" style="background:#fef3c7;color:#92400e"><?= esc($d['note']) ?></span> · <?php endif; ?>
                 كود المنتج: <b dir="ltr"><?= $d['code'] !== null && $d['code'] !== '' ? esc($d['code']) : 'مش مذكور' ?></b>
                 · سعر المصدر: <b><?= $d['source_price'] !== null && $d['source_price'] !== '' ? esc($d['source_price']) : 'مش مذكور' ?></b>
                 · المصدر: <a class="ulink" href="<?= esc((string)$d['source_url']) ?>" target="_blank" rel="noopener"><?= esc($d['source']) ?></a>
