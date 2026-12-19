@@ -15,7 +15,7 @@ $newOrders = (int)db()->query("SELECT COUNT(*) c FROM orders WHERE status='new'"
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219i">
+<link rel="stylesheet" href="../css/style.css?v=20261219o">
 <script src="../js/app.js" defer></script>
 </head>
 <body>
@@ -26,6 +26,7 @@ $newOrders = (int)db()->query("SELECT COUNT(*) c FROM orders WHERE status='new'"
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
     <a class="<?= $active === 'cats' ? 'active' : '' ?>" href="categories.php">الأقسام</a>
+    <a class="<?= $active === 'shipping' ? 'active' : '' ?>" href="shipping.php">الشحن</a>
     <a class="<?= $active === 'settings' ? 'active' : '' ?>" href="settings.php">الإعدادات</a>
     <a href="../index.php" target="_blank" rel="noopener">فتح المتجر</a>
     <a href="logout.php">تسجيل الخروج</a>
