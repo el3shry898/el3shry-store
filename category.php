@@ -18,7 +18,7 @@ $products = $ps->fetchAll();
   <?php foreach ($products as $p): ?>
     <a class="card product" href="product.php?id=<?= (int)$p['id'] ?>">
       <img src="<?= esc(product_image($p['image'])) ?>" alt="<?= esc($p['name_ar']) ?>">
-      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($p['price']) ?></span></div>
+      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($p['price']) ?></span><?php if ((int)($p['stock'] ?? 1) <= 0): ?> <span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?></div>
     </a>
   <?php endforeach; ?>
 </div>
