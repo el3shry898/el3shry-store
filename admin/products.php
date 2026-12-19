@@ -32,7 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $price = (float)($_POST['price'] ?? 0);
     $oldPrice = trim((string)($_POST['old_price'] ?? ''));
     $oldPrice = $oldPrice === '' ? null : (float)$oldPrice;
-    if ($oldPrice !== null && $oldPrice <= $price) $oldPrice = null;
+    if ($oldPrice !== null && $oldPrice <= 0) $oldPrice = null;
+    $offerPrice = trim((string)($_POST['offer_price'] ?? ''));
+    $offerPrice = $offerPrice === '' ? null : (float)$offerPrice;
+    if ($offerPrice !== null && $offerPrice <= 0) $offerPrice = null;
     $desc = trim($_POST['desc_ar'] ?? '');
     $activeVal = isset($_POST['is_active']) ? 1 : 0;
     $offerVal = isset($_POST['is_offer']) ? 1 : 0;
@@ -42,14 +45,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $img = save_upload($_FILES['image'] ?? [], $errors);
     if (!$errors) {
       if ($id) {
-        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,old_price=?,is_active=?,is_offer=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
-        $args = [$catId, $name, $sku, $desc, $price, $oldPrice, $activeVal, $offerVal];
+        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,offer_price=?,old_price=?,is_active=?,is_offer=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
+        $args = [$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $activeVal, $offerVal];
         if ($img) $args[] = $img;
         $args[] = $id;
         db()->prepare($sql)->execute($args);
       } else {
-        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,old_price,image,is_active,is_offer) VALUES (?,?,?,?,?,?,?,?,?)')
-          ->execute([$catId, $name, $sku, $desc, $price, $oldPrice, $img, $activeVal, $offerVal]);
+        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,offer_price,old_price,image,is_active,is_offer) VALUES (?,?,?,?,?,?,?,?,?,?)')
+          ->execute([$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal]);
         $id = (int)db()->lastInsertId();
       }
       // صور إضافية للمعرض
@@ -67,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
       header('Location: products.php?saved=1'); exit;
     }
-    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'old_price' => $oldPrice, 'desc_ar' => $desc, 'is_active' => $activeVal, 'is_offer' => $offerVal, 'image' => $editing['image'] ?? null];
+    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'offer_price' => $offerPrice, 'old_price' => $oldPrice, 'desc_ar' => $desc, 'is_active' => $activeVal, 'is_offer' => $offerVal, 'image' => $editing['image'] ?? null];
   }
   if ($action === 'toggle') {
     db()->prepare('UPDATE products SET is_active = 1 - is_active WHERE id=?')->execute([(int)$_POST['id']]);
@@ -86,7 +89,7 @@ function one_cat(int $id, array $cats): bool { foreach ($cats as $c) if ((int)$c
 
 require __DIR__ . '/includes/header.php';
 $list = db()->query('SELECT p.*, c.name_ar AS cat_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC')->fetchAll();
-$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
+$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null, 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحذف.</div><?php endif; ?>
@@ -107,7 +110,8 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'old_price' => null, 
         </select>
       </label>
       <label>السعر (ج.م)<input type="number" step="0.01" min="1" name="price" value="<?= esc($e['price']) ?>" required></label>
-      <label>السعر قبل الخصم (اختياري — بيتشطب على صفحة العروض)<input type="number" step="0.01" min="0" name="old_price" value="<?= $e['old_price'] !== null && $e['old_price'] !== '' ? esc($e['old_price']) : '' ?>"></label>
+      <label>سعر العرض (اختياري — بيظهر في صفحة العروض)<input type="number" step="0.01" min="0" name="offer_price" value="<?= !empty($e['offer_price']) ? esc($e['offer_price']) : '' ?>"></label>
+      <label>السعر المشطوب (اختياري — الرقم اللي بيتشطب على صفحة العروض)<input type="number" step="0.01" min="0" name="old_price" value="<?= !empty($e['old_price']) ? esc($e['old_price']) : '' ?>"></label>
       <label>الصورة الرئيسية<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp"></label>
       <label>صور إضافية (تقدر تختار أكتر من صورة مرة واحدة)<input type="file" name="images[]" accept=".jpg,.jpeg,.png,.webp" multiple></label>
     </div>
