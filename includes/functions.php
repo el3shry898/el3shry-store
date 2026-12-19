@@ -85,7 +85,9 @@ function offer_price_of(array $p): ?float {
 }
 function csrf(): string { start_session(); if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function csrf_check(): void { start_session(); if (($_POST['csrf'] ?? '') !== ($_SESSION['csrf'] ?? '-')) { http_response_code(400); exit('طلب غير صالح'); } }
-function wa_link(string $text): string { return 'https://wa.me/' . preg_replace('/\D/', '', setting('whatsapp', '201016324674')) . '?text=' . rawurlencode($text); }
+function wa_num(): string { $d = preg_replace('/\D/', '', setting('whatsapp', '201556864001')); return $d !== '' ? $d : '201556864001'; }
+function wa_display(): string { $d = wa_num(); return (strpos($d, '20') === 0 && strlen($d) === 12) ? '0' . substr($d, 2) : $d; }
+function wa_link(string $text): string { return 'https://wa.me/' . wa_num() . '?text=' . rawurlencode($text); }
 function shipping_map(): array {
   $m = [];
   foreach (db()->query('SELECT governorate, fee FROM shipping_fees')->fetchAll() as $r) $m[$r['governorate']] = (float)$r['fee'];
@@ -104,3 +106,70 @@ function cart_all_offers(): bool {
   return true;
 }
 function product_image(?string $f): string { return $f && is_file(__DIR__ . '/../uploads/' . $f) ? 'uploads/' . rawurlencode($f) : 'img/placeholder.svg'; }
+
+// ---------- حالات الطلب ومتابعته ----------
+if (!defined('ORDER_STATUSES')) {
+  define('ORDER_STATUSES', ['processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم']);
+}
+function status_label(string $k): string { return ORDER_STATUSES[$k] ?? $k; }
+if (!defined('RETURN_STATUSES')) {
+  define('RETURN_STATUSES', ['new' => 'جديد', 'review' => 'قيد المراجعة', 'done' => 'تم']);
+}
+function ret_status_label(string $k): string { return RETURN_STATUSES[$k] ?? $k; }
+// مقارنة أرقام الموبايل: آخر 10 أرقام (01012345678 و +201012345678 و 00201012345678 كلهم نفس الرقم)
+function norm_phone(string $p): string {
+  $d = preg_replace('/\D/', '', $p);
+  return strlen($d) > 10 ? substr($d, -10) : $d;
+}
+function base_url(): string {
+  $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+  $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+  if (basename($dir) === 'admin') $dir = dirname($dir);
+  $dir = rtrim($dir, '/');
+  return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir . '/';
+}
+function track_link(array $order): string {
+  return base_url() . 'track.php?code=' . rawurlencode($order['code']) . '&phone=' . rawurlencode($order['phone']);
+}
+function order_events(int $oid): array {
+  $st = db()->prepare('SELECT * FROM order_events WHERE order_id=? ORDER BY id'); $st->execute([$oid]);
+  return $st->fetchAll();
+}
+function order_log(int $oid, string $status): void {
+  $ev = order_events($oid);
+  if ($ev && end($ev)['status'] === $status) return;
+  db()->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, $status]);
+}
+function order_set_status(int $oid, string $status): void {
+  if (!isset(ORDER_STATUSES[$status])) return;
+  $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $o = $st->fetch();
+  if (!$o) return;
+  $sets = ['status=?']; $args = [$status];
+  if ($status === 'shipped' && empty($o['shipped_at'])) $sets[] = 'shipped_at=NOW()';
+  if ($status === 'delivered') {
+    if (empty($o['shipped_at'])) $sets[] = 'shipped_at=NOW()';
+    if (empty($o['delivered_at'])) $sets[] = 'delivered_at=NOW()';
+  }
+  $args[] = $oid;
+  db()->prepare('UPDATE orders SET ' . implode(',', $sets) . ' WHERE id=?')->execute($args);
+  order_log($oid, $status);
+}
+function fmt_dt(?string $d): string {
+  if (!$d) return '';
+  $t = strtotime($d); if (!$t) return '';
+  return date('d/m/Y - g:i A', $t);
+}
+
+// رقم واتساب بالصيغة الدولية 20xxxxxxxxxx
+function wa_intl(string $p): string {
+  $d = preg_replace('/\D/', '', $p);
+  if (strpos($d, '0020') === 0) $d = substr($d, 2);
+  if (strpos($d, '20') === 0) return $d;
+  if ($d !== '' && $d[0] === '0') return '20' . substr($d, 1);
+  return '20' . $d;
+}
+// رسالة إشعار العميل بحالة الطلب
+function order_notify_msg(array $order): string {
+  return "طلبك رقم " . $order['code'] . "\nالحالة الجديدة: " . status_label($order['status'])
+    . "\nتابع طلبك من هنا:\n" . track_link($order);
+}
