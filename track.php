@@ -47,42 +47,42 @@ if ($code !== '' && $phone !== '') {
     }
   }
 }
-$pageTitle = 'تتبع الطلب';
+$pageTitle = t('track_title');
 require __DIR__ . '/includes/header.php';
 ?>
-<h1 class="page-title">تتبع الطلب</h1>
+<h1 class="page-title"><?= esc(t('track_title')) ?></h1>
 
 <?php if ($order): $cur = $order['status']; ?>
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <div class="panel">
-    <p class="muted small" style="margin:0 0 6px">حالة الطلب</p>
-    <h2 style="margin:0 0 4px"><span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span></h2>
-    <p class="muted">رقم الطلب <b><?= esc($order['code']) ?></b> · <?= esc(date('d/m/Y', strtotime($order['created_at']))) ?></p>
+    <p class="muted small" style="margin:0 0 6px"><?= esc(L('حالة الطلب','Order status')) ?></p>
+    <h2 style="margin:0 0 4px"><span class="badge <?= esc($cur) ?>"><?= esc(slabel($cur)) ?></span></h2>
+    <p class="muted"><?= esc(L('رقم الطلب','Order')) ?> <b><?= esc($order['code']) ?></b> · <?= esc(date('d/m/Y', strtotime($order['created_at']))) ?></p>
     <ul class="tl">
       <?php $lastIdx = count($events) - 1; foreach ($events as $i => $ev): ?>
         <li class="on <?= $i === $lastIdx ? 'now' : '' ?>">
-          <div class="tl-t"><?= esc(status_label($ev['status'])) ?></div>
+          <div class="tl-t"><?= esc(slabel($ev['status'])) ?></div>
           <div class="tl-d"><?= esc(fmt_dt($ev['created_at'])) ?></div>
         </li>
       <?php endforeach; ?>
     </ul>
-    <p style="margin:12px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>">استبدال قطعة من الطلب</a> <span class="muted small">لو القطعة فيها مشكلة، ابدأ طلب استبدال من هنا.</span></p>
+    <p style="margin:12px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>"><?= esc(L('استبدال قطعة من الطلب','Exchange an item from this order')) ?></a> <span class="muted small">لو القطعة فيها مشكلة، ابدأ طلب استبدال من هنا.</span></p>
     <?php if ($cur === 'processing'): ?>
       <form method="post" class="cancel-form" onsubmit="return confirm('متأكد إنك عايز تلغي الطلب؟')">
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
         <input type="hidden" name="action" value="cancel">
         <input type="hidden" name="code" value="<?= esc($order['code']) ?>">
         <input type="hidden" name="phone" value="<?= esc($order['phone']) ?>">
-        <button class="btn sm danger">إلغاء الطلب</button>
+        <button class="btn sm danger"><?= esc(L('إلغاء الطلب','Cancel order')) ?></button>
       </form>
       <p class="muted small" style="margin:8px 0 0">تقدر تلغي الطلب طول ما هو قيد التنفيذ. بعد الشحن مينفعش يتلغي.</p>
     <?php endif; ?>
   </div>
   <?php if ($cancelled || $cur === 'cancelled'): ?>
     <div class="note-box" style="background:#f7f7f7">
-      <b>الطلب ملغي</b>
+      <b><?= esc(L('الطلب ملغي','Order cancelled')) ?></b>
       <p style="margin:6px 0 0">تم إلغاء الطلب <?= esc($order['code']) ?> ومش هيتشحن. لو حبيت تطلب تاني، المنتجات موجودة على الموقع.</p>
-      <p style="margin:8px 0 0"><a class="btn sm" href="index.php">تسوق تاني</a></p>
+      <p style="margin:8px 0 0"><a class="btn sm" href="index.php"><?= esc(t('continue')) ?></a></p>
     </div>
   <?php endif; ?>
 

@@ -51,6 +51,42 @@ if (!defined('LANG_LOADED')) {
     return $all[$lang][$key] ?? ($all['ar'][$key] ?? $key);
   }
 
+
+  // حالات الطلب والاستبدال بالإنجليزي
+  function slabel(string $k): string {
+    if (!is_en()) return status_label($k);
+    $m = ['new'=>'New','processing'=>'Processing','shipped'=>'Shipped','delivered'=>'Delivered','cancelled'=>'Cancelled'];
+    return $m[$k] ?? $k;
+  }
+  function rlabel(string $k): string {
+    if (!is_en()) return ret_status_label($k);
+    $m = ['review'=>'Under review','accepted'=>'Accepted','received'=>'Item received','sent'=>'Replacement sent','rejected'=>'Rejected','cancelled'=>'Cancelled'];
+    return $m[$k] ?? $k;
+  }
+  function snote(string $k): string {
+    if (!is_en()) return status_note($k);
+    $m = [
+      'new' => 'We received your order and are reviewing it. Nothing needed from you right now.',
+      'processing' => 'Your order is confirmed and being prepared.',
+      'shipped' => 'Your order has shipped and is on its way.',
+      'delivered' => 'Your order has been delivered. Thank you.',
+      'cancelled' => 'The order is cancelled.',
+    ];
+    return $m[$k] ?? '';
+  }
+  function rnote(string $k): string {
+    if (!is_en()) return ret_status_note($k);
+    $m = [
+      'review' => 'We received your exchange request and are reviewing it.',
+      'accepted' => 'Your exchange was accepted. We will collect the item soon.',
+      'received' => 'We received the item and are checking it.',
+      'sent' => 'The replacement has been sent to you.',
+      'rejected' => 'The exchange request was rejected. See the reason below.',
+      'cancelled' => 'The request was cancelled at your request.',
+    ];
+    return $m[$k] ?? '';
+  }
+
   // نص مباشر: عربي وإنجليزي جنب بعض
   function L(string $ar, string $en): string { return is_en() ? $en : $ar; }
 
