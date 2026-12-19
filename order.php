@@ -1,0 +1,58 @@
+<?php
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/functions.php';
+start_session();
+$id = (int)($_GET['id'] ?? 0);
+$token = trim($_GET['t'] ?? '');
+$st = db()->prepare('SELECT * FROM orders WHERE id=? AND token=?'); $st->execute([$id, $token]);
+$order = $st->fetch();
+$pageTitle = 'تأكيد الطلب';
+require __DIR__ . '/includes/header.php';
+if (!$order) { http_response_code(404); echo '<p class="muted">الطلب ده مش موجود.</p>'; require __DIR__ . '/includes/footer.php'; exit; }
+$items = db()->prepare('SELECT * FROM order_items WHERE order_id=?'); $items->execute([$order['id']]); $items = $items->fetchAll();
+$waLines = [];
+$waLines[] = 'طلب جديد رقم ' . $order['code'];
+foreach ($items as $it) $waLines[] = '- ' . $it['name'] . ' × ' . $it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+$waLines[] = 'الإجمالي: ' . money($order['total']);
+$waLines[] = 'الاسم: ' . $order['name'];
+$waLines[] = 'الموبايل: ' . $order['phone'];
+$waLines[] = 'المحافظة: ' . gov_name($order['governorate']);
+$waLines[] = 'العنوان: ' . $order['address'];
+$waLines[] = 'الدفع: ' . ($order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام');
+if ($order['note']) $waLines[] = 'ملاحظات: ' . $order['note'];
+?>
+<div class="panel center">
+  <h1>تم استلام طلبك ✅</h1>
+  <p class="muted">رقم الطلب: <b><?= esc($order['code']) ?></b></p>
+  <p>هنتواصل معاك على <?= esc($order['phone']) ?> لتأكيد التفاصيل.</p>
+  <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link(implode("\n", $waLines))) ?>">ابعث الطلب على واتساب</a>
+</div>
+
+<div class="panel">
+  <h2>تفاصيل الطلب</h2>
+  <table class="table">
+    <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead>
+    <tbody>
+      <?php foreach ($items as $it): ?>
+        <tr><td><?= esc($it['name']) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+  <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
+  <p>الدفع: <b><?= $order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام' ?></b></p>
+  <?php if ($order['pay_method'] === 'vodafone'): ?>
+    <div class="note-box">
+      <b>تعليمات فودافون كاش</b>
+      <ol>
+        <li>افتح تطبيق فودافون كاش واختار "تحويل".</li>
+        <li>حوّل <b><?= money($order['total']) ?></b> على الرقم <b><?= esc(setting('vodafone')) ?></b>.</li>
+        <li>اكتب رقم الطلب <b><?= esc($order['code']) ?></b> في الملاحظات لو أمكن.</li>
+        <li>ابعت صورة التحويل على واتساب على نفس الرقم، وهنأكد الطلب فورًا.</li>
+      </ol>
+    </div>
+  <?php else: ?>
+    <p class="muted"><?= esc(setting('shipping_note')) ?></p>
+  <?php endif; ?>
+  <p class="muted small">احتفظ برقم الطلب <?= esc($order['code']) ?> للمتابعة.</p>
+</div>
+<?php require __DIR__ . '/includes/footer.php'; ?>

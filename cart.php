@@ -1,0 +1,60 @@
+<?php
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/functions.php';
+start_session();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  csrf_check();
+  $action = $_POST['action'] ?? '';
+  if ($action === 'add') cart_add((int)($_POST['id'] ?? 0), (int)($_POST['qty'] ?? 1));
+  if ($action === 'remove') cart_remove((int)($_POST['id'] ?? 0));
+  if ($action === 'qty') {
+    $c = cart(); $id = (int)($_POST['id'] ?? 0); $q = max(0, (int)($_POST['qty'] ?? 0));
+    if ($q === 0) unset($c[$id]); else $c[$id] = $q; cart_set($c);
+  }
+  header('Location: cart.php'); exit;
+}
+$pageTitle = 'السلة';
+require __DIR__ . '/includes/header.php';
+$cart = cart_items();
+?>
+<h1 class="page-title">سلة الشراء</h1>
+<?php if (!$cart['items']): ?>
+  <p class="muted">السلة فاضية. <a class="ulink" href="index.php">تسوق دلوقتي</a></p>
+<?php else: ?>
+<div class="panel">
+  <table class="table">
+    <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($cart['items'] as $it): ?>
+      <tr>
+        <td><a class="ulink" href="product.php?id=<?= (int)$it['id'] ?>"><?= esc($it['name_ar']) ?></a></td>
+        <td><?= money($it['price']) ?></td>
+        <td>
+          <form method="post" class="inline">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="qty">
+            <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
+            <input type="number" name="qty" value="<?= (int)$it['qty'] ?>" min="0" max="20">
+            <button class="btn sm">تحديث</button>
+          </form>
+        </td>
+        <td><b><?= money($it['line']) ?></b></td>
+        <td>
+          <form method="post">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
+            <button class="btn sm danger">حذف</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <div class="cart-total">
+    <span>الإجمالي: <b><?= money($cart['total']) ?></b></span>
+    <a class="btn primary" href="checkout.php">إتمام الطلب</a>
+  </div>
+</div>
+<?php endif; ?>
+<?php require __DIR__ . '/includes/footer.php'; ?>
