@@ -32,7 +32,16 @@ function old_price_of(array $p): ?float {
 }
 function gov_name(string $key): string { foreach (GOVS as $g) if ($g[0] === $key) return $g[1]; return $key; }
 
-function start_session(): void { if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); } }
+function start_session(): void {
+  if (session_status() === PHP_SESSION_ACTIVE) return;
+  $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+  if (PHP_VERSION_ID >= 70300) {
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'domain' => '', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+  } else {
+    session_set_cookie_params(0, '/; samesite=Lax', '', $https, true);
+  }
+  session_start();
+}
 
 // ---------- السلة ----------
 function cart(): array { start_session(); return $_SESSION['cart'] ?? []; }
