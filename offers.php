@@ -16,7 +16,7 @@ $products = db()->query('SELECT * FROM products WHERE is_offer=1 AND is_active=1
       <span class="offer-badge">عرض</span>
       <img src="<?= esc(product_image($p['image'])) ?>" alt="<?= esc($p['name_ar']) ?>">
       <?php $opx = offer_price_of($p); $struck = old_price_of($p); ?>
-      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($opx !== null ? $opx : $p['price']) ?></span><?php if ($struck): ?><span class="old-price"><?= money($struck) ?></span><?php endif; ?></div>
+      <div class="p-body"><b><?= esc($p['name_ar']) ?></b><span class="price"><?= money($opx !== null ? $opx : $p['price']) ?></span><?php if ($struck): ?><span class="old-price"><?= money($struck) ?></span><?php endif; ?><?php if ((int)($p['stock'] ?? 1) <= 0): ?> <span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?></div>
     </a>
   <?php endforeach; ?>
 </div>
