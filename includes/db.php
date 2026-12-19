@@ -60,6 +60,9 @@ function db(): PDO {
     id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, status VARCHAR(20) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (order_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'receipt_img'")->fetch()) {
+    $pdo->exec("ALTER TABLE orders ADD COLUMN receipt_img VARCHAR(150) NULL");
+  }
   $pdo->exec("CREATE TABLE IF NOT EXISTS return_requests (
     id INT AUTO_INCREMENT PRIMARY KEY, req_no VARCHAR(20) NOT NULL, order_id INT NULL, code VARCHAR(20) NOT NULL,
     name VARCHAR(120) NOT NULL, phone VARCHAR(30) NOT NULL, product VARCHAR(160) NOT NULL, reason TEXT,
