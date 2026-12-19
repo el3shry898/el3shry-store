@@ -51,8 +51,18 @@ $cart = cart_items();
     <?php endforeach; ?>
     </tbody>
   </table>
+  <?php $freeShip = ship_free($cart['total']); $fees = shipping_map(); $thr = free_ship_threshold(); ?>
+  <div class="sum">
+    <div class="sum-row"><span>إجمالي المنتجات</span><b><?= money($cart['total']) ?></b></div>
+    <div class="sum-row"><span>الشحن</span><b><?= $freeShip ? 'مجاني' : 'حسب المحافظة' ?></b></div>
+  </div>
+  <?php if ($freeShip): ?>
+    <p class="ship-note free">الشحن مجاني — طلبك فوق <?= money($thr) ?>.</p>
+  <?php elseif ($fees): ?>
+    <p class="ship-note">الشحن بيتحدد حسب المحافظة في صفحة إتمام الطلب — من <?= money(min($fees)) ?> لـ <?= money(max($fees)) ?>. والشحن مجاني لو إجمالي المنتجات وصل <?= money($thr) ?>.</p>
+  <?php endif; ?>
   <div class="cart-total">
-    <span>الإجمالي: <b><?= money($cart['total']) ?></b></span>
+    <span>الإجمالي قبل الشحن: <b><?= money($cart['total']) ?></b></span>
     <a class="btn primary" href="checkout.php">إتمام الطلب</a>
   </div>
 </div>
