@@ -35,6 +35,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!in_array($rext, ['jpg', 'jpeg', 'png', 'webp'], true)) $errors[] = 'صورة الإيصال لازم تكون jpg أو png أو webp.';
     }
   }
+  // التأكد من الكميات المتاحة قبل إنشاء الطلب
+  if (!$errors) {
+    foreach ($cart['items'] as $it) {
+      $sk = db()->prepare('SELECT stock, name_ar FROM products WHERE id=?'); $sk->execute([(int)$it['id']]);
+      $row0 = $sk->fetch();
+      if ($row0 && (int)$row0['stock'] <= 0) { $errors[] = 'المنتج "' . $row0['name_ar'] . '" خلص. شيله من السلة وجرب تاني.'; }
+      elseif ($row0 && (int)$it['qty'] > (int)$row0['stock']) { $errors[] = 'الكمية المتاحة من "' . $row0['name_ar'] . '" هي ' . (int)$row0['stock'] . ' بس. عدّل الكمية.'; }
+    }
+  }
   if (!$errors) {
     $pdo = db(); $pdo->beginTransaction();
     $code = 'E' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
@@ -54,7 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'processing']);
     $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty) VALUES (?,?,?,?,?)');
-    foreach ($cart['items'] as $it) $ins->execute([$oid, $it['id'], $it['name_ar'], $it['price'], $it['qty']]);
+    $dec = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id=?');
+    foreach ($cart['items'] as $it) {
+      $ins->execute([$oid, $it['id'], $it['name_ar'], $it['price'], $it['qty']]);
+      $dec->execute([(int)$it['qty'], (int)$it['id']]);
+    }
     $pdo->commit();
     cart_set([]);
     header('Location: order.php?id=' . $oid . '&t=' . $token); exit;
