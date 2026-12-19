@@ -62,6 +62,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: drafts.php?rejected=1' . $back); exit;
   }
 
+  if ($d && in_array($action, ['img_main', 'img_up', 'img_down'], true)) {
+    $imgs = json_decode((string)$d['images'], true) ?: [];
+    $i = (int)($_POST['idx'] ?? -1);
+    if (isset($imgs[$i])) {
+      if ($action === 'img_main') { $x = $imgs[$i]; array_splice($imgs, $i, 1); array_unshift($imgs, $x); }
+      elseif ($action === 'img_up' && $i > 0) { $t = $imgs[$i - 1]; $imgs[$i - 1] = $imgs[$i]; $imgs[$i] = $t; }
+      elseif ($action === 'img_down' && $i < count($imgs) - 1) { $t = $imgs[$i + 1]; $imgs[$i + 1] = $imgs[$i]; $imgs[$i] = $t; }
+      db()->prepare('UPDATE product_drafts SET images=? WHERE id=?')->execute([json_encode(array_values($imgs), JSON_UNESCAPED_UNICODE), $id]);
+    }
+    header('Location: drafts.php?saved=1' . $back); exit;
+  }
+
   if ($d && $action === 'restore') {
     db()->prepare("UPDATE product_drafts SET status='draft' WHERE id=?")->execute([$id]);
     header('Location: drafts.php?restored=1' . $back); exit;
@@ -139,9 +151,29 @@ $stLink = function (string $k) use ($st, $cat) {
                 <img src="../uploads/<?= esc(basename((string)$d['p_image'])) ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px">
               <?php endif; ?>
             <?php else: ?>
-              <?php foreach ($imgs as $im): ?>
-                <img src="../uploads/drafts/<?= esc(basename((string)$im)) ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px">
-              <?php endforeach; ?>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;max-width:100%">
+                <?php foreach ($imgs as $i => $im): ?>
+                  <div style="width:96px">
+                    <a href="draft-photo.php?id=<?= (int)$d['id'] ?>&i=<?= (int)$i ?>" target="_blank" rel="noopener">
+                      <img src="draft-photo.php?id=<?= (int)$d['id'] ?>&i=<?= (int)$i ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px;<?= $i === 0 ? 'outline:3px solid #16a34a;outline-offset:1px' : '' ?>">
+                    </a>
+                    <?php if ($i === 0): ?><div style="font-size:11px;font-weight:700;color:#1b5e20;margin-top:2px">الرئيسية</div><?php endif; ?>
+                    <div style="display:flex;gap:2px;margin-top:3px">
+                      <?php foreach ([['img_main', '★', 'خليها الرئيسية'], ['img_up', '↑', 'قدّمها'], ['img_down', '↓', 'أخّرها']] as $b): ?>
+                        <form method="post" style="margin:0">
+                          <input type="hidden" name="csrf" value="<?= csrf() ?>">
+                          <input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
+                          <input type="hidden" name="cat" value="<?= esc($cat) ?>">
+                          <input type="hidden" name="st" value="<?= esc($st) ?>">
+                          <input type="hidden" name="idx" value="<?= (int)$i ?>">
+                          <button class="btn sm" style="padding:2px 7px;font-size:12px" name="action" value="<?= $b[0] ?>" title="<?= $b[2] ?>" aria-label="<?= $b[2] ?>"><?= $b[1] ?></button>
+                        </form>
+                      <?php endforeach; ?>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+              <p class="muted small" style="margin:6px 0 0"><?= count($imgs) ?> صورة · الصورة الأولى هي الرئيسية اللي هتظهر للمنتج</p>
             <?php endif; ?>
           </div>
           <div style="flex:1;min-width:260px">
