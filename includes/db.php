@@ -12,8 +12,33 @@ function db(): PDO {
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'is_offer'")->fetch()) {
+    $pdo->exec("ALTER TABLE products ADD COLUMN is_offer TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active");
+  }
+  if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'shipping'")->fetch()) {
+    $pdo->exec("ALTER TABLE orders ADD COLUMN shipping DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER total");
+  }
+  $pdo->exec("CREATE TABLE IF NOT EXISTS shipping_fees (
+    governorate VARCHAR(40) PRIMARY KEY, fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if ((int)$pdo->query('SELECT COUNT(*) c FROM shipping_fees')->fetch()['c'] === 0) {
+    $seed = ['cairo'=>80,'giza'=>80,'alexandria'=>80,'dakahlia'=>80,'sharqia'=>80,'gharbia'=>70,'qalyubia'=>80,
+      'menoufia'=>80,'beheira'=>80,'kafr_el_sheikh'=>80,'damietta'=>80,'port_said'=>90,'ismailia'=>90,'suez'=>90,
+      'fayoum'=>110,'beni_suef'=>110,'minya'=>110,'assiut'=>110,'sohag'=>125,'qena'=>125,'luxor'=>125,'aswan'=>125,
+      'red_sea'=>125,'new_valley'=>130,'matrouh'=>130,'north_sinai'=>130,'south_sinai'=>130];
+    $insFee = $pdo->prepare('INSERT INTO shipping_fees (governorate,fee) VALUES (?,?)');
+    foreach ($seed as $g => $f) { $insFee->execute([$g, $f]); }
+  }
   if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'phone2'")->fetch()) {
     $pdo->exec("ALTER TABLE orders ADD COLUMN phone2 VARCHAR(30) NULL AFTER phone, ADD COLUMN extra TEXT NULL AFTER note");
+  }
+  if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'deposit'")->fetch()) {
+    $pdo->exec("ALTER TABLE orders ADD COLUMN deposit DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER total, ADD COLUMN due DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER deposit");
+  }
+  $pdo->exec("INSERT IGNORE INTO settings (k,v) VALUES ('free_ship_threshold','500')");
+  if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'old_price'")->fetch()) {
+    $pdo->exec("ALTER TABLE products ADD COLUMN old_price DECIMAL(10,2) NULL AFTER price");
   }
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'sku'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN sku VARCHAR(40) NULL AFTER name_ar");
@@ -28,7 +53,7 @@ function install(PDO $p): void {
     sort INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1) $t");
   $p->exec("CREATE TABLE products (
     id INT AUTO_INCREMENT PRIMARY KEY, category_id INT NOT NULL, name_ar VARCHAR(150) NOT NULL, sku VARCHAR(40) NULL,
-    desc_ar TEXT, price DECIMAL(10,2) NOT NULL, image VARCHAR(150) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1,
+    desc_ar TEXT, price DECIMAL(10,2) NOT NULL, old_price DECIMAL(10,2) NULL, image VARCHAR(150) NULL, is_active TINYINT(1) NOT NULL DEFAULT 1, is_offer TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id)) $t");
   $p->exec("CREATE TABLE product_images (
@@ -38,7 +63,8 @@ function install(PDO $p): void {
     id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(20) NOT NULL, token VARCHAR(40) NOT NULL,
     name VARCHAR(100) NOT NULL, phone VARCHAR(30) NOT NULL, phone2 VARCHAR(30) NULL, address VARCHAR(300) NOT NULL,
     governorate VARCHAR(40) NOT NULL, note TEXT, extra TEXT, pay_method ENUM('vodafone','cod') NOT NULL,
-    total DECIMAL(10,2) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'new',
+    total DECIMAL(10,2) NOT NULL, shipping DECIMAL(10,2) NOT NULL DEFAULT 0,
+    deposit DECIMAL(10,2) NOT NULL DEFAULT 0, due DECIMAL(10,2) NOT NULL DEFAULT 0, status VARCHAR(20) NOT NULL DEFAULT 'new',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) $t");
   $p->exec("CREATE TABLE order_items (
     id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product_id INT NULL,
@@ -57,7 +83,8 @@ function install(PDO $p): void {
   $set->execute(['store_name', 'El3shry Store']);
   $set->execute(['whatsapp', '201016324674']);
   $set->execute(['vodafone', '01016324674']);
-  $set->execute(['shipping_note', 'الشحن بيتم الاتفاق عليه على واتساب بعد تأكيد الطلب.']);
+  $set->execute(['shipping_note', 'الشحن حسب المحافظة ومحسوب في الإجمالي.']);
+  $set->execute(['free_ship_threshold', '500']);
 
   $p->prepare('INSERT INTO admins (email,name,password_hash) VALUES (?,?,?)')
     ->execute(['el3shry80@gmail.com', 'إدارة المتجر', password_hash('El3shry@2026', PASSWORD_DEFAULT)]);
