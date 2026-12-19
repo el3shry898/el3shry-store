@@ -4,16 +4,20 @@ require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $cat = (string)($_GET['cat'] ?? '');
-$back = $cat !== '' ? '&cat=' . rawurlencode($cat) : '';
+$st = (string)($_GET['st'] ?? 'draft');
+if (!in_array($st, ['draft', 'approved', 'rejected'], true)) $st = 'draft';
+$back = '&st=' . rawurlencode($st) . ($cat !== '' ? '&cat=' . rawurlencode($cat) : '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   $action = (string)($_POST['action'] ?? '');
   $id = (int)($_POST['id'] ?? 0);
   $cat = (string)($_POST['cat'] ?? '');
-  $back = $cat !== '' ? '&cat=' . rawurlencode($cat) : '';
-  $st = db()->prepare('SELECT * FROM product_drafts WHERE id=?');
-  $st->execute([$id]); $d = $st->fetch();
+  $st = (string)($_POST['st'] ?? 'draft');
+  if (!in_array($st, ['draft', 'approved', 'rejected'], true)) $st = 'draft';
+  $back = '&st=' . rawurlencode($st) . ($cat !== '' ? '&cat=' . rawurlencode($cat) : '');
+  $ds = db()->prepare('SELECT * FROM product_drafts WHERE id=?');
+  $ds->execute([$id]); $d = $ds->fetch();
 
   if ($d && ($action === 'save' || $action === 'approve')) {
     $t = trim((string)($_POST['title'] ?? ''));
@@ -58,6 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: drafts.php?rejected=1' . $back); exit;
   }
 
+  if ($d && $action === 'restore') {
+    db()->prepare("UPDATE product_drafts SET status='draft' WHERE id=?")->execute([$id]);
+    header('Location: drafts.php?restored=1' . $back); exit;
+  }
+
   if ($d && $action === 'delete') {
     $imgs = json_decode((string)$d['images'], true) ?: [];
     foreach ($imgs as $im) { $p = __DIR__ . '/../uploads/drafts/' . basename((string)$im); if (is_file($p)) @unlink($p); }
@@ -72,54 +81,102 @@ $sel = null;
 foreach ($cats as $c) { if ($c['slug'] === $cat) $sel = $c; }
 if ($cat !== '' && !$sel) $cat = '';
 $counts = [];
-foreach (db()->query("SELECT category_id, COUNT(*) n FROM product_drafts WHERE status='draft' GROUP BY category_id") as $r) {
-  $counts[(int)$r['category_id']] = (int)$r['n'];
-}
-$totalPending = array_sum($counts);
-if ($sel) {
-  $st = db()->prepare("SELECT d.*, c.name_ar AS cat_name FROM product_drafts d LEFT JOIN categories c ON c.id=d.category_id WHERE d.status='draft' AND d.category_id=? ORDER BY d.id DESC");
-  $st->execute([(int)$sel['id']]);
-} else {
-  $st = db()->query("SELECT d.*, c.name_ar AS cat_name FROM product_drafts d LEFT JOIN categories c ON c.id=d.category_id WHERE d.status='draft' ORDER BY d.id DESC");
-}
-$list = $st->fetchAll();
+$cs = db()->prepare('SELECT category_id, COUNT(*) n FROM product_drafts WHERE status=? GROUP BY category_id');
+$cs->execute([$st]);
+foreach ($cs->fetchAll() as $r) { $counts[(int)$r['category_id']] = (int)$r['n']; }
+$totalInView = array_sum($counts);
+$sql = 'SELECT d.*, c.name_ar AS cat_name, p.image AS p_image, p.name_ar AS p_name, p.is_active AS p_active, p.price AS p_price FROM product_drafts d LEFT JOIN categories c ON c.id=d.category_id LEFT JOIN products p ON p.id=d.product_id WHERE d.status=?';
+$args = [$st];
+if ($sel) { $sql .= ' AND d.category_id=?'; $args[] = (int)$sel['id']; }
+$sql .= ' ORDER BY d.id DESC';
+$qs = db()->prepare($sql); $qs->execute($args);
+$list = $qs->fetchAll();
 $allCounts = db()->query("SELECT status, COUNT(*) n FROM product_drafts GROUP BY status")->fetchAll();
 $byStatus = []; foreach ($allCounts as $c) $byStatus[$c['status']] = (int)$c['n'];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['approved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم النشر كمنتج رقم <?= (int)$_GET['approved'] ?>. <a class="ulink" href="products.php?edit=<?= (int)$_GET['approved'] ?>">افتح المنتج</a></div><?php endif; ?>
 <?php if (!empty($_GET['rejected'])): ?><div class="alert" style="background:#fdf3f3;border-color:#f0c0c0">تم رفض المسودة.</div><?php endif; ?>
+<?php if (!empty($_GET['restored'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">رجعت المسودة لقيد الانتظار.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#fdf3f3;border-color:#f0c0c0">تم حذف المسودة.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 
+<?php
+$stLabel = ['draft' => 'قيد الانتظار', 'approved' => 'تم النشر', 'rejected' => 'مرفوض'];
+$stLink = function (string $k) use ($st, $cat) {
+  $q = [];
+  if ($k !== 'draft') $q[] = 'st=' . rawurlencode($k);
+  if ($cat !== '') $q[] = 'cat=' . rawurlencode($cat);
+  return 'drafts.php' . ($q ? '?' . implode('&', $q) : '');
+};
+?>
 <div class="panel">
-  <h2>مسودات من تليجرام (<?= $totalPending ?>)</h2>
-  <p class="muted small">المسودات مش ظاهرة للعملاء ومش بتتحسب في المنتجات. اكتب سعر البيع واضغط نشر عشان تبقى منتج في المتجر، أو عدّل الاسم والوصف الأول.</p>
-  <p class="muted small">قيد الانتظار: <?= (int)($byStatus['draft'] ?? 0) ?> · منشور: <?= (int)($byStatus['approved'] ?? 0) ?> · مرفوض: <?= (int)($byStatus['rejected'] ?? 0) ?></p>
+  <h2>مسودات من تليجرام (<?= (int)($byStatus['draft'] ?? 0) ?> قيد الانتظار · <?= (int)($byStatus['approved'] ?? 0) ?> تم النشر)</h2>
+  <p class="muted small">المسودات مش ظاهرة للعملاء ومش بتتحسب في المنتجات. اكتب سعر البيع واضغط نشر عشان تبقى منتج في المتجر، أو عدّل الاسم والوصف الأول. اللي اتنشر بيفضل هنا بسجل مصدره والمنتج اللي بقى.</p>
 
-  <div class="row-actions" style="gap:6px;flex-wrap:wrap;margin:6px 0 14px">
-    <a class="btn sm<?= $cat === '' ? ' primary' : '' ?>" href="drafts.php">الكل (<?= $totalPending ?>)</a>
+  <div class="row-actions" style="gap:6px;flex-wrap:wrap;margin:6px 0 8px">
+    <?php foreach ($stLabel as $k => $lbl): ?>
+      <a class="btn sm<?= $st === $k ? ' primary' : '' ?>" href="<?= esc($stLink($k)) ?>"><?= esc($lbl) ?> (<?= (int)($byStatus[$k] ?? 0) ?>)</a>
+    <?php endforeach; ?>
+  </div>
+
+  <div class="row-actions" style="gap:6px;flex-wrap:wrap;margin:0 0 14px">
+    <a class="btn sm<?= $cat === '' ? ' primary' : '' ?>" href="drafts.php<?= $st !== 'draft' ? '?st=' . esc($st) : '' ?>">الكل (<?= $totalInView ?>)</a>
     <?php foreach ($cats as $c): $n = $counts[(int)$c['id']] ?? 0; ?>
-      <a class="btn sm<?= $cat === $c['slug'] ? ' primary' : '' ?>" href="drafts.php?cat=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?> (<?= $n ?>)</a>
+      <a class="btn sm<?= $cat === $c['slug'] ? ' primary' : '' ?>" href="drafts.php?<?= $st !== 'draft' ? 'st=' . esc($st) . '&' : '' ?>cat=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?> (<?= $n ?>)</a>
     <?php endforeach; ?>
   </div>
 
   <?php if (!$list): ?>
-    <p class="muted">مفيش مسودات في القسم ده حاليًا.</p>
+    <p class="muted">مفيش مسودات <?= esc($stLabel[$st]) ?> في القسم ده حاليًا.</p>
   <?php else: ?>
-    <?php foreach ($list as $d): $imgs = json_decode((string)$d['images'], true) ?: []; ?>
-      <div class="panel" style="background:#faf8f4">
+    <?php foreach ($list as $d): $imgs = json_decode((string)$d['images'], true) ?: []; $isPub = $d['status'] === 'approved'; ?>
+      <div class="panel" style="background:<?= $isPub ? '#f3f8f4' : '#faf8f4' ?>">
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <?php foreach ($imgs as $im): ?>
-              <img src="../uploads/drafts/<?= esc(basename((string)$im)) ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px">
-            <?php endforeach; ?>
+            <?php if ($isPub): ?>
+              <?php if (!empty($d['p_image'])): ?>
+                <img src="../uploads/<?= esc(basename((string)$d['p_image'])) ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px">
+              <?php endif; ?>
+            <?php else: ?>
+              <?php foreach ($imgs as $im): ?>
+                <img src="../uploads/drafts/<?= esc(basename((string)$im)) ?>" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px">
+              <?php endforeach; ?>
+            <?php endif; ?>
           </div>
           <div style="flex:1;min-width:260px">
+            <?php if ($isPub): ?>
+              <h3 style="margin:0 0 4px"><?= esc($d['title']) ?> <span class="badge" style="background:#e8f5e9;color:#1b5e20">تم النشر</span></h3>
+              <?php if (!empty($d['note'])): ?><span class="badge" style="background:#fef3c7;color:#92400e"><?= esc($d['note']) ?></span><?php endif; ?>
+              <p class="small" style="margin:6px 0 4px">
+                <b>سعر البيع: <?= isset($d['p_price']) && $d['p_price'] !== null ? esc(number_format((float)$d['p_price'], 2)) . ' ج.م' : 'مش متسجل' ?></b>
+                · سعر المصدر: <b><?= $d['source_price'] !== null && $d['source_price'] !== '' ? esc($d['source_price']) : 'مش مذكور' ?></b>
+                <?php if (isset($d['p_price']) && $d['p_price'] !== null && $d['source_price'] !== null && $d['source_price'] !== ''): $__d = (float)$d['p_price'] - (float)$d['source_price']; ?>
+                  <span class="muted">(فرق <?= $__d >= 0 ? '+' : '' ?><?= esc(number_format($__d, 2)) ?> ج.م)</span>
+                <?php endif; ?>
+              </p>
+              <p class="muted small" style="margin:0 0 4px">
+                كود المنتج: <b dir="ltr"><?= $d['code'] !== null && $d['code'] !== '' ? esc($d['code']) : 'مش مذكور' ?></b>
+                · المصدر: <a class="ulink" href="<?= esc((string)$d['source_url']) ?>" target="_blank" rel="noopener"><?= esc($d['source']) ?></a>
+                · <?= esc((string)$d['created_at']) ?>
+              </p>
+              <p class="small" style="margin:0">
+                <?php if (!empty($d['product_id']) && !empty($d['p_name'])): ?>
+                  المنتج اللي بقى: <a class="ulink" href="../product.php?id=<?= (int)$d['product_id'] ?>" target="_blank" rel="noopener"><?= esc((string)$d['p_name']) ?></a>
+                  · <a class="ulink" href="products.php?edit=<?= (int)$d['product_id'] ?>">تعديل المنتج</a>
+                  <?php if (isset($d['p_active']) && !(int)$d['p_active']): ?> · <span class="muted">مخفي من المتجر</span><?php endif; ?>
+                <?php elseif (!empty($d['product_id'])): ?>
+                  <span class="muted">المنتج اللي كانت بقت عليه (رقم <?= (int)$d['product_id'] ?>) مش موجود في المتجر دلوقتي.</span>
+                <?php else: ?>
+                  <span class="muted">مفيش منتج مربوط بالمسودة دي.</span>
+                <?php endif; ?>
+              </p>
+            <?php else: ?>
             <form method="post" class="stack">
               <input type="hidden" name="csrf" value="<?= csrf() ?>">
               <input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
               <input type="hidden" name="cat" value="<?= esc($cat) ?>">
+              <input type="hidden" name="st" value="<?= esc($st) ?>">
               <label>اسم المنتج<input name="title" value="<?= esc($d['title']) ?>" required></label>
               <label>اسم المنتج بالإنجليزي<input name="title_en" dir="ltr" value="<?= esc((string)($d['title_en'] ?? '')) ?>"></label>
               <label>الوصف<textarea name="description" rows="4"><?= esc((string)$d['description']) ?></textarea></label>
@@ -144,10 +201,15 @@ $byStatus = []; foreach ($allCounts as $c) $byStatus[$c['status']] = (int)$c['n'
               <div class="row-actions">
                 <button class="btn primary" name="action" value="approve">نشر كمنتج</button>
                 <button class="btn" name="action" value="save">حفظ التعديل</button>
-                <button class="btn sm" name="action" value="reject" formnovalidate>رفض</button>
+                <?php if ($d['status'] === 'rejected'): ?>
+                  <button class="btn sm" name="action" value="restore" formnovalidate>رجّع للانتظار</button>
+                <?php else: ?>
+                  <button class="btn sm" name="action" value="reject" formnovalidate>رفض</button>
+                <?php endif; ?>
                 <button class="btn sm danger" name="action" value="delete" formnovalidate onclick="return confirm('متأكد من حذف المسودة؟')">حذف</button>
               </div>
             </form>
+            <?php endif; ?>
           </div>
         </div>
       </div>
