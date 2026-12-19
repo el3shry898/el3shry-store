@@ -50,7 +50,8 @@ $mainImg = $gallery ? $gallery[0] : null;
   <div class="p-info">
     <h1><?= esc($p['name_ar']) ?></h1>
     <?php if (!empty($p['sku'])): ?><p class="sku">كود المنتج: <?= esc($p['sku']) ?></p><?php endif; ?>
-    <p class="price big"><?= money($p['price']) ?></p>
+    <?php if (!empty($p['is_offer'])): ?><p class="offer-line">عرض</p><?php endif; ?>
+    <p class="price big"><?= money($p['price']) ?><?php $op = old_price_of($p); if ($op): ?> <span class="old-price"><?= money($op) ?></span><?php endif; ?></p>
     <p><?= nl2br(esc($p['desc_ar'])) ?></p>
     <form method="post" action="cart.php" class="add-form">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
