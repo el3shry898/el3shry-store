@@ -5,12 +5,12 @@ start_session();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   $action = $_POST['action'] ?? '';
-  if ($action === 'add') cart_add((int)($_POST['id'] ?? 0), (int)($_POST['qty'] ?? 1));
-  if ($action === 'remove') cart_remove((int)($_POST['id'] ?? 0));
-  if ($action === 'qty') {
-    $c = cart(); $id = (int)($_POST['id'] ?? 0); $q = max(0, (int)($_POST['qty'] ?? 0));
-    if ($q === 0) unset($c[$id]); else $c[$id] = $q; cart_set($c);
+  if ($action === 'add') {
+    $pr = isset($_POST['price']) && $_POST['price'] !== '' ? (float)$_POST['price'] : null;
+    cart_add((int)($_POST['id'] ?? 0), (int)($_POST['qty'] ?? 1), $pr);
   }
+  if ($action === 'remove') cart_remove((string)($_POST['key'] ?? ''));
+  if ($action === 'qty') cart_set_qty((string)($_POST['key'] ?? ''), (int)($_POST['qty'] ?? 0));
   header('Location: cart.php'); exit;
 }
 $pageTitle = 'السلة';
@@ -33,7 +33,7 @@ $cart = cart_items();
           <form method="post" class="inline">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="qty">
-            <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
+            <input type="hidden" name="key" value="<?= esc($it['key']) ?>">
             <input type="number" name="qty" value="<?= (int)$it['qty'] ?>" min="0" max="20">
             <button class="btn sm">تحديث</button>
           </form>
@@ -43,7 +43,7 @@ $cart = cart_items();
           <form method="post">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="remove">
-            <input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
+            <input type="hidden" name="key" value="<?= esc($it['key']) ?>">
             <button class="btn sm danger">حذف</button>
           </form>
         </td>
