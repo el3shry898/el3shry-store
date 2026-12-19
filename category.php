@@ -8,7 +8,7 @@ $cat = $st->fetch();
 $pageTitle = $cat ? cname($cat) : t('cat_missing');
 require __DIR__ . '/includes/header.php';
 if (!$cat) { http_response_code(404); echo '<p class="muted">' . esc(L('القسم ده مش موجود.', 'This category was not found.')) . '</p>'; require __DIR__ . '/includes/footer.php'; exit; }
-$per = 24;
+$per = 10;
 $page = max(1, (int)($_GET['page'] ?? 1));
 $cnt = db()->prepare('SELECT COUNT(*) FROM products WHERE category_id=? AND is_active=1'); $cnt->execute([$cat['id']]);
 $total = (int)$cnt->fetchColumn();

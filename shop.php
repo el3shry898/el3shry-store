@@ -2,7 +2,7 @@
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/lang.php';
-$per = 24;
+$per = 10;
 $page = max(1, (int)($_GET['page'] ?? 1));
 $total = (int)db()->query('SELECT COUNT(*) FROM products WHERE is_active=1')->fetchColumn();
 $pages = max(1, (int)ceil($total / $per));
