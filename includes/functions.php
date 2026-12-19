@@ -37,24 +37,51 @@ function start_session(): void { if (session_status() !== PHP_SESSION_ACTIVE) { 
 // ---------- السلة ----------
 function cart(): array { start_session(); return $_SESSION['cart'] ?? []; }
 function cart_set(array $c): void { start_session(); $_SESSION['cart'] = $c; }
-function cart_count(): int { $n = 0; foreach (cart() as $q) $n += (int)$q; return $n; }
-function cart_add(int $pid, int $qty = 1): void {
-  $c = cart(); $c[$pid] = max(1, (int)($c[$pid] ?? 0) + $qty); cart_set($c);
+function cart_count(): int { $n = 0; foreach (cart() as $l) $n += (int)($l['qty'] ?? 0); return $n; }
+// السلة بتحتفظ بسعر كل سطر وقت الإضافة (سعر عادي أو سعر عرض)
+function cart_key(int $pid, float $price): string { return $pid . '|' . number_format($price, 2, '.', ''); }
+function cart_add(int $pid, int $qty = 1, ?float $price = null): void {
+  if ($price === null) {
+    $st = db()->prepare('SELECT price FROM products WHERE id=?'); $st->execute([$pid]);
+    $price = (float)($st->fetch()['price'] ?? 0);
+  }
+  $k = cart_key($pid, (float)$price);
+  $c = cart();
+  $c[$k] = ['qty' => max(1, (int)($c[$k]['qty'] ?? 0) + $qty), 'price' => (float)$price];
+  cart_set($c);
 }
-function cart_remove(int $pid): void { $c = cart(); unset($c[$pid]); cart_set($c); }
+function cart_remove(string $key): void { $c = cart(); unset($c[$key]); cart_set($c); }
+function cart_set_qty(string $key, int $qty): void {
+  $c = cart();
+  if (!isset($c[$key])) return;
+  if ($qty <= 0) unset($c[$key]); else $c[$key]['qty'] = $qty;
+  cart_set($c);
+}
 function cart_items(): array {
   $c = cart(); if (!$c) return ['items' => [], 'total' => 0];
-  $ids = array_map('intval', array_keys($c));
+  $ids = [];
+  foreach ($c as $k => $l) { $ids[] = (int)explode('|', $k)[0]; }
+  $ids = array_values(array_unique($ids));
+  if (!$ids) return ['items' => [], 'total' => 0];
   $in = implode(',', $ids);
-  $rows = db()->query("SELECT id,name_ar,price,image,is_active,is_offer FROM products WHERE id IN ($in)")->fetchAll();
+  $rows = db()->query("SELECT id,name_ar,price,offer_price,old_price,image,is_active,is_offer FROM products WHERE id IN ($in)")->fetchAll();
+  $byId = []; foreach ($rows as $r) $byId[(int)$r['id']] = $r;
   $items = []; $total = 0;
-  foreach ($rows as $r) {
-    if (!$r['is_active']) continue;
-    $qty = (int)$c[$r['id']];
-    $line = (float)$r['price'] * $qty; $total += $line;
-    $r['qty'] = $qty; $r['line'] = $line; $items[] = $r;
+  foreach ($c as $k => $l) {
+    $pid = (int)explode('|', $k)[0];
+    if (!isset($byId[$pid]) || !$byId[$pid]['is_active']) continue;
+    $r = $byId[$pid];
+    $qty = (int)($l['qty'] ?? 1);
+    $price = (float)($l['price'] ?? $r['price']);
+    $line = $price * $qty; $total += $line;
+    $r['qty'] = $qty; $r['price'] = $price; $r['line'] = $line; $r['key'] = $k;
+    $items[] = $r;
   }
   return ['items' => $items, 'total' => $total];
+}
+function offer_price_of(array $p): ?float {
+  $o = isset($p['offer_price']) ? (float)$p['offer_price'] : 0;
+  return (!empty($p['is_offer']) && $o > 0) ? $o : null;
 }
 function csrf(): string { start_session(); if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function csrf_check(): void { start_session(); if (($_POST['csrf'] ?? '') !== ($_SESSION['csrf'] ?? '-')) { http_response_code(400); exit('طلب غير صالح'); } }
