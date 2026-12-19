@@ -1,0 +1,29 @@
+<?php
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/functions.php';
+start_session();
+$cats = db()->query('SELECT * FROM categories WHERE is_active=1 ORDER BY sort, id')->fetchAll();
+$pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
+?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= esc($pageTitle) ?> | <?= esc(setting('store_name', 'El3shry Store')) ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="index.php"><span class="logo">E</span><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></a>
+    <nav class="nav">
+      <a href="index.php">الرئيسية</a>
+      <?php foreach ($cats as $c): ?><a href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?></a><?php endforeach; ?>
+    </nav>
+    <a class="cart-btn" href="cart.php">السلة <span class="count"><?= cart_count() ?></span></a>
+  </div>
+</header>
+<main class="wrap">
