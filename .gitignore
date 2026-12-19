@@ -1,0 +1,6 @@
+# إعدادات السيرفر المباشر
+includes/config.local.php
+# مجلدات مش محتاجة تتحفظ
+backups/
+uploads/receipts/
+uploads/returns/
