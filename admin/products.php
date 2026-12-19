@@ -30,22 +30,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sku = trim($_POST['sku'] ?? '');
     $catId = (int)($_POST['category_id'] ?? 0);
     $price = (float)($_POST['price'] ?? 0);
+    $oldPrice = trim((string)($_POST['old_price'] ?? ''));
+    $oldPrice = $oldPrice === '' ? null : (float)$oldPrice;
+    if ($oldPrice !== null && $oldPrice <= $price) $oldPrice = null;
     $desc = trim($_POST['desc_ar'] ?? '');
     $activeVal = isset($_POST['is_active']) ? 1 : 0;
+    $offerVal = isset($_POST['is_offer']) ? 1 : 0;
     if (mb_strlen($name) < 2) $errors[] = 'اكتب اسم المنتج.';
     if (!one_cat($catId, $cats)) $errors[] = 'اختار القسم.';
     if ($price <= 0) $errors[] = 'السعر لازم يكون أكبر من صفر.';
     $img = save_upload($_FILES['image'] ?? [], $errors);
     if (!$errors) {
       if ($id) {
-        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,is_active=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
-        $args = [$catId, $name, $sku, $desc, $price, $activeVal];
+        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,old_price=?,is_active=?,is_offer=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
+        $args = [$catId, $name, $sku, $desc, $price, $oldPrice, $activeVal, $offerVal];
         if ($img) $args[] = $img;
         $args[] = $id;
         db()->prepare($sql)->execute($args);
       } else {
-        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,image,is_active) VALUES (?,?,?,?,?,?,?)')
-          ->execute([$catId, $name, $sku, $desc, $price, $img, $activeVal]);
+        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,old_price,image,is_active,is_offer) VALUES (?,?,?,?,?,?,?,?,?)')
+          ->execute([$catId, $name, $sku, $desc, $price, $oldPrice, $img, $activeVal, $offerVal]);
         $id = (int)db()->lastInsertId();
       }
       // صور إضافية للمعرض
@@ -63,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
       header('Location: products.php?saved=1'); exit;
     }
-    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'desc_ar' => $desc, 'is_active' => $activeVal, 'image' => $editing['image'] ?? null];
+    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'old_price' => $oldPrice, 'desc_ar' => $desc, 'is_active' => $activeVal, 'is_offer' => $offerVal, 'image' => $editing['image'] ?? null];
   }
   if ($action === 'toggle') {
     db()->prepare('UPDATE products SET is_active = 1 - is_active WHERE id=?')->execute([(int)$_POST['id']]);
@@ -82,7 +86,7 @@ function one_cat(int $id, array $cats): bool { foreach ($cats as $c) if ((int)$c
 
 require __DIR__ . '/includes/header.php';
 $list = db()->query('SELECT p.*, c.name_ar AS cat_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC')->fetchAll();
-$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
+$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحذف.</div><?php endif; ?>
@@ -103,31 +107,36 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'category_id' => $cat
         </select>
       </label>
       <label>السعر (ج.م)<input type="number" step="0.01" min="1" name="price" value="<?= esc($e['price']) ?>" required></label>
+      <label>السعر قبل الخصم (اختياري — بيتشطب على صفحة العروض)<input type="number" step="0.01" min="0" name="old_price" value="<?= $e['old_price'] !== null && $e['old_price'] !== '' ? esc($e['old_price']) : '' ?>"></label>
       <label>الصورة الرئيسية<input type="file" name="image" accept=".jpg,.jpeg,.png,.webp"></label>
       <label>صور إضافية (تقدر تختار أكتر من صورة مرة واحدة)<input type="file" name="images[]" accept=".jpg,.jpeg,.png,.webp" multiple></label>
     </div>
     <label>الوصف<textarea name="desc_ar" rows="3"><?= esc($e['desc_ar']) ?></textarea></label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_active" style="width:auto" <?= $e['is_active'] ? 'checked' : '' ?>> ظاهر في المتجر</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_offer" style="width:auto" <?= !empty($e['is_offer']) ? 'checked' : '' ?>> عليه عرض (بيتضاف لقسم العروض والشحن يبقى مجاني لو الطلب كله عروض)</label>
     <?php if (!empty($e['image'])): ?><p class="muted small">الصورة الحالية: <?= esc($e['image']) ?></p><?php endif; ?>
-    <?php if (!empty($e['id'])):
-      $gq = db()->prepare('SELECT * FROM product_images WHERE product_id=? ORDER BY sort, id'); $gq->execute([(int)$e['id']]); $gimgs = $gq->fetchAll();
-      if ($gimgs): ?>
-      <p class="muted small">صور المعرض (بالترتيب):</p>
-      <div class="row-actions">
-        <?php foreach ($gimgs as $im): ?>
-          <span style="display:inline-flex;align-items:center;gap:6px">
-            <img src="../<?= esc(product_image($im['image'])) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px">
-            <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="imgdel"><input type="hidden" name="imgid" value="<?= (int)$im['id'] ?>"><input type="hidden" name="pid" value="<?= (int)$e['id'] ?>"><button class="btn sm danger">حذف</button></form>
-          </span>
-        <?php endforeach; ?>
-      </div>
-    <?php endif; endif; ?>
     <div class="row-actions">
       <button class="btn primary"><?= $e['id'] ? 'حفظ التعديل' : 'إضافة المنتج' ?></button>
       <?php if ($e['id']): ?><a class="btn" href="products.php">إلغاء</a><?php endif; ?>
     </div>
   </form>
 </div>
+<?php if (!empty($e['id'])):
+  $gq = db()->prepare('SELECT * FROM product_images WHERE product_id=? ORDER BY sort, id'); $gq->execute([(int)$e['id']]); $gimgs = $gq->fetchAll(); ?>
+<div class="panel">
+  <h2>صور المعرض</h2>
+  <?php if (!$gimgs): ?><p class="muted">مفيش صور معرض للمنتج ده.</p><?php else: ?>
+  <div class="row-actions">
+    <?php foreach ($gimgs as $im): ?>
+      <span style="display:inline-flex;align-items:center;gap:6px">
+        <img src="../<?= esc(product_image($im['image'])) ?>" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px">
+        <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="imgdel"><input type="hidden" name="imgid" value="<?= (int)$im['id'] ?>"><input type="hidden" name="pid" value="<?= (int)$e['id'] ?>"><button class="btn sm danger">حذف</button></form>
+      </span>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div class="panel">
   <h2>كل المنتجات (<?= count($list) ?>)</h2>
@@ -143,7 +152,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'category_id' => $cat
         <td><?= esc($p['name_ar']) ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
         <td><?= esc($p['cat_name']) ?></td>
         <td><?= money($p['price']) ?></td>
-        <td><span class="badge <?= $p['is_active'] ? 'done' : 'canceled' ?>"><?= $p['is_active'] ? 'ظاهر' : 'مخفي' ?></span></td>
+        <td><span class="badge <?= $p['is_active'] ? 'done' : 'canceled' ?>"><?= $p['is_active'] ? 'ظاهر' : 'مخفي' ?></span><?php if (!empty($p['is_offer'])): ?> <span class="badge">عرض</span><?php endif; ?></td>
         <td><div class="row-actions">
           <a class="btn sm" href="products.php?edit=<?= (int)$p['id'] ?>">تعديل</a>
           <form method="post" style="display:inline"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button class="btn sm"><?= $p['is_active'] ? 'إخفاء' : 'إظهار' ?></button></form>
