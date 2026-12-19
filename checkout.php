@@ -49,8 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $code = 'E' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
     $token = bin2hex(random_bytes(12));
     $phone2 = $old['phone2'] !== '' ? preg_replace('/\s+/', '', $old['phone2']) : null;
-    $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total,shipping,deposit,due) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-    $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $grand, $ship, $deposit, $dueAmt]);
+    $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total,shipping,deposit,due,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $grand, $ship, $deposit, $dueAmt, 'new']);
     $oid = (int)$pdo->lastInsertId();
     if ($hasReceipt && !$errors) {
       $rdir = __DIR__ . '/uploads/receipts';
@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->prepare('UPDATE orders SET receipt_img=? WHERE id=?')->execute([$rname, $oid]);
       }
     }
-    $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'processing']);
+    $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'new']);
     $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty) VALUES (?,?,?,?,?)');
     $dec = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id=?');
     foreach ($cart['items'] as $it) {
@@ -97,7 +97,9 @@ require __DIR__ . '/includes/header.php';
     <h2>طريقة الدفع</h2>
     <label class="radio">
       <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
-      <span><b>فودافون كاش</b><br><span class="muted small">حوّل المبلغ على <?= esc(setting('vodafone')) ?> وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.</span></span>
+      <span><b>فودافون كاش</b><br><span class="muted small">حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.</span>
+        <span class="pay-num"><span class="muted small" style="display:block">رقم فودافون كاش</span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button></span>
+      </span>
     </label>
     <label class="radio">
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
@@ -149,3 +151,24 @@ require __DIR__ . '/includes/header.php';
 })();
 </script>
 <?php require __DIR__ . '/includes/footer.php'; ?>
+<script>
+(function () {
+  function done(btn) { var t = btn.textContent; btn.textContent = 'تم النسخ ✓'; setTimeout(function () { btn.textContent = t; }, 1800); }
+  function copy(text, btn) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(btn); }, function () { fallback(text, btn); });
+    } else { fallback(text, btn); }
+  }
+  function fallback(text, btn) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    try { document.execCommand('copy'); done(btn); } catch (e) { alert('انسخ الرقم يدويًا: ' + text); }
+    document.body.removeChild(ta);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.copy-num') : null;
+    if (b) { e.preventDefault(); copy(b.getAttribute('data-copy') || '', b); }
+  });
+})();
+</script>

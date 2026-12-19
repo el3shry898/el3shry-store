@@ -66,6 +66,7 @@ require __DIR__ . '/includes/header.php';
         </li>
       <?php endforeach; ?>
     </ul>
+    <p style="margin:12px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>">استبدال قطعة من الطلب</a> <span class="muted small">لو القطعة فيها مشكلة، ابدأ طلب استبدال من هنا.</span></p>
     <?php if ($cur === 'processing'): ?>
       <form method="post" class="cancel-form" onsubmit="return confirm('متأكد إنك عايز تلغي الطلب؟')">
         <input type="hidden" name="csrf" value="<?= csrf() ?>">

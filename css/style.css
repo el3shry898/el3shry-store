@@ -349,3 +349,15 @@ form.inline input[type=number]{width:80px}
 .rev-list{display:flex;flex-direction:column;gap:10px;margin:10px 0}
 .rev{border:1px solid #eee7da;border-radius:12px;padding:10px 12px;background:#fffdf8}
 .review-form{display:flex;flex-direction:column;gap:8px;max-width:520px}
+
+/* رقم فودافون كاش في صفحة الدفع */
+.pay-num{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:10px 12px;border:1px dashed #d8b25a;border-radius:12px;background:#fffaf0}
+.pay-num b{font-weight:800;color:#1c2541}
+
+.badge.new{background:#eef1f7;color:#3b4a63;border:1px solid #d6dded}
+
+.badge.review{background:#eef1f7;color:#3b4a63;border:1px solid #d6dded}
+.badge.accepted{background:#eaf6ee;color:#1f7a45;border:1px solid #bfe3c8}
+.badge.received{background:#fdf5e6;color:#8a6a1c;border:1px solid #eadfbf}
+.badge.sent{background:#eaf1fb;color:#1f4b7a;border:1px solid #c9dbf2}
+.badge.rejected{background:#fdf3f3;color:#8a1c1c;border:1px solid #f0c0c0}

@@ -3,90 +3,190 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 start_session();
 $pageTitle = 'استبدال / استرجاع';
-$errors = []; $old = ['name' => '', 'phone' => '', 'code' => '', 'product' => '', 'reason' => ''];
-$okNo = trim($_GET['ok'] ?? '');
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  csrf_check();
-  foreach ($old as $k => $v) $old[$k] = trim($_POST[$k] ?? '');
-  if (mb_strlen($old['name']) < 3) $errors[] = 'اكتب الاسم بالكامل.';
-  $ph = norm_phone($old['phone']);
-  if (strlen($ph) < 10) $errors[] = 'رقم الموبايل مش صح.';
-  if ($old['code'] === '') $errors[] = 'اكتب رقم الطلب.';
-  if ($old['product'] === '') $errors[] = 'اكتب اسم المنتج.';
-  if (mb_strlen($old['reason']) < 10) $errors[] = 'اكتب سبب الاستبدال بتفصيل أكتر.';
-  $order = null;
-  if (!$errors) {
-    $st = db()->prepare('SELECT * FROM orders WHERE code=?'); $st->execute([strtoupper($old['code'])]);
-    $order = $st->fetch();
-    if (!$order || norm_phone($order['phone']) !== $ph) {
-      $order = null;
-      $errors[] = 'مفيش طلب بالكود والرقم دول. راجع رقم الطلب والموبايل اللي طلبت بيه.';
-    }
+$errors = [];
+$order = null; $items = []; $products = [];
+$ident = trim((string)($_REQUEST['ident'] ?? ''));
+$step = 'identify';
+
+function exchange_find_order(string $ident): ?array {
+  $ident = trim($ident);
+  if ($ident === '') return null;
+  if (preg_match('/^[0-9+\s\-]+$/', $ident)) {
+    $last = substr(norm_phone($ident), -9);
+    if ($last === '') return null;
+    $st = db()->prepare("SELECT * FROM orders WHERE REPLACE(REPLACE(phone,' ',''),'-','') LIKE ? ORDER BY id DESC LIMIT 1");
+    $st->execute(['%' . $last]);
+    $o = $st->fetch();
+    return $o ?: null;
   }
-  $saved = [];
-  if (!$errors) {
-    $files = $_FILES['photos'] ?? null;
-    $cnt = 0;
-    if ($files && isset($files['name']) && is_array($files['name'])) {
-      for ($i = 0; $i < count($files['name']); $i++) {
-        if (($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
-        if ($files['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = 'فشل رفع الصور، جرّب تاني.'; break; }
-        if ($files['size'][$i] > 6 * 1024 * 1024) { $errors[] = 'كل صورة لازم تكون أقل من 6 ميجا.'; break; }
-        $ext = strtolower(pathinfo($files['name'][$i], PATHINFO_EXTENSION));
-        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { $errors[] = 'الصور لازم تكون jpg أو png أو webp.'; break; }
-        $cnt++;
-        if ($cnt > 4) { $errors[] = 'أقصى عدد صور 4.'; break; }
-        $name = 'ret_' . bin2hex(random_bytes(8)) . '.' . $ext;
-        $dir = __DIR__ . '/uploads/returns';
-        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
-        if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
-        if (!@move_uploaded_file($files['tmp_name'][$i], $dir . '/' . $name)) { $errors[] = 'فشل حفظ الصور.'; break; }
-        $saved[] = $name;
-      }
-    }
-    if (!$errors && count($saved) < 1) $errors[] = 'لازم ترفع صورة واحدة على الأقل للمنتج.';
-  }
-  if ($errors) {
-    foreach ($saved as $s) @unlink(__DIR__ . '/uploads/returns/' . $s);
+  $st = db()->prepare('SELECT * FROM orders WHERE code=? LIMIT 1');
+  $st->execute([strtoupper($ident)]);
+  $o = $st->fetch();
+  return $o ?: null;
+}
+
+function exchange_rate_ok(): bool {
+  $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+  $st = db()->prepare('SELECT COUNT(*) c FROM exchange_tries WHERE ip=? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
+  $st->execute([$ip]);
+  return ((int)($st->fetch()['c'] ?? 0)) < 8;
+}
+function exchange_rate_hit(): void {
+  $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+  db()->prepare('INSERT INTO exchange_tries (ip) VALUES (?)')->execute([$ip]);
+}
+
+if ($ident !== '') {
+  if (!exchange_rate_ok()) {
+    $errors[] = 'محاولات كتير من نفس الجهاز. استنى ربع ساعة وجرب تاني.';
   } else {
-    $reqNo = 'R' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
-    db()->prepare('INSERT INTO return_requests (req_no, order_id, code, name, phone, product, reason, images) VALUES (?,?,?,?,?,?,?,?)')
-      ->execute([$reqNo, $order['id'], $order['code'], $old['name'], $old['phone'], $old['product'], $old['reason'], json_encode($saved, JSON_UNESCAPED_UNICODE)]);
-    header('Location: exchange.php?ok=' . urlencode($reqNo)); exit;
+    $order = exchange_find_order($ident);
+    if (!$order) {
+      exchange_rate_hit();
+      $errors[] = 'مفيش طلب بالكود أو الرقم ده. راجع رقم الطلب أو رقم الموبايل اللي طلبت بيه.';
+    } elseif ($order['status'] === 'cancelled') {
+      $errors[] = 'الطلب ده ملغي، فمينفعش يتعمل له استبدال. كلمنا على واتساب لو محتاج مساعدة.';
+      $order = null;
+    } else {
+      $st = db()->prepare('SELECT * FROM order_items WHERE order_id=? ORDER BY id');
+      $st->execute([$order['id']]);
+      $items = $st->fetchAll();
+      $products = db()->query('SELECT id,name_ar,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
+      $step = 'form';
+    }
+  }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit') {
+  csrf_check();
+  $oid = (int)($_POST['order_id'] ?? 0);
+  $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $order = $st->fetch();
+  if (!$order) { $errors[] = 'الطلب مش موجود.'; $step = 'identify'; }
+  else {
+    $st = db()->prepare('SELECT * FROM order_items WHERE order_id=? ORDER BY id'); $st->execute([$oid]); $items = $st->fetchAll();
+    $products = db()->query('SELECT id,name_ar,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
+    $step = 'form';
+    $itemId = (int)($_POST['item_id'] ?? 0);
+    $repId = (int)($_POST['replacement_id'] ?? 0);
+    $note = trim((string)($_POST['note'] ?? ''));
+    $ourFault = false;
+    $item = null;
+    foreach ($items as $it) { if ((int)$it['id'] === $itemId) $item = $it; }
+    if (!$item) $errors[] = 'اختار القطعة اللي عايز تستبدلها.';
+    $rep = null;
+    foreach ($products as $p) { if ((int)$p['id'] === $repId) $rep = $p; }
+    if (!$rep) $errors[] = 'اختار المنتج البديل.';
+    if (mb_strlen($note) < 10) $errors[] = 'اكتب سبب الاستبدال بتفصيل أكتر.';
+    $saved = [];
+    if (!$errors) {
+      $files = $_FILES['photos'] ?? null;
+      $cnt = 0;
+      if ($files && isset($files['name']) && is_array($files['name'])) {
+        for ($i = 0; $i < count($files['name']); $i++) {
+          if (($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
+          if ($files['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = 'فشل رفع الصور، جرّب تاني.'; break; }
+          if ($files['size'][$i] > 6 * 1024 * 1024) { $errors[] = 'كل صورة لازم تكون أقل من 6 ميجا.'; break; }
+          $ext = strtolower(pathinfo($files['name'][$i], PATHINFO_EXTENSION));
+          if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { $errors[] = 'الصور لازم تكون jpg أو png أو webp.'; break; }
+          $cnt++;
+          if ($cnt > 4) { $errors[] = 'أقصى عدد صور 4.'; break; }
+          $nm = 'ret_' . bin2hex(random_bytes(8)) . '.' . $ext;
+          $dir = __DIR__ . '/uploads/returns';
+          if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+          if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
+          if (!@move_uploaded_file($files['tmp_name'][$i], $dir . '/' . $nm)) { $errors[] = 'فشل حفظ الصور.'; break; }
+          $saved[] = $nm;
+        }
+      }
+      if (!$errors && count($saved) < 1) $errors[] = 'لازم ترفع صورة واحدة على الأقل للقطعة في حالتها الحالية.';
+    }
+    if ($errors) { foreach ($saved as $s) @unlink(__DIR__ . '/uploads/returns/' . $s); }
+    else {
+      $b = exchange_breakdown((float)$item['price'], (float)$rep['price'], (float)($order['shipping'] ?? 0), $ourFault);
+      $reqNo = 'R' . date('ymd') . strtoupper(bin2hex(random_bytes(2)));
+      db()->prepare('INSERT INTO return_requests (req_no, order_id, code, name, phone, product, reason, images, status, item_id, replacement_id, replacement_name, our_fault, diff_amount, ship_amount, total_due) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$reqNo, $order['id'], $order['code'], $order['name'], $order['phone'], $item['name'], $note, json_encode($saved, JSON_UNESCAPED_UNICODE), 'review', $itemId, $repId, $rep['name_ar'], $ourFault ? 1 : 0, $b['diff'], $b['ship'], $b['total']]);
+      $rid = (int)db()->lastInsertId();
+      db()->prepare('INSERT INTO return_events (req_id, status) VALUES (?,?)')->execute([$rid, 'review']);
+      header('Location: exchange-track.php?code=' . urlencode($reqNo) . '&phone=' . urlencode(norm_phone($order['phone'])) . '&new=1'); exit;
+    }
   }
 }
 require __DIR__ . '/includes/header.php';
-if ($okNo !== ''):
-  $st = db()->prepare('SELECT * FROM return_requests WHERE req_no=?'); $st->execute([$okNo]); $req = $st->fetch();
-  if (!$req): ?><p class="muted">الطلب مش موجود.</p><?php else: ?>
-  <h1 class="page-title">تم إرسال طلب الاستبدال ✅</h1>
-  <div class="panel">
-    <div class="ordercode">رقم الطلب: <b><?= esc($req['req_no']) ?></b></div>
-    <p class="muted small">احفظ الرقم ده للمتابعة.</p>
-    <p>وصلنا طلبك لاستبدال <b><?= esc($req['product']) ?></b> الخاص بالطلب <b><?= esc($req['code']) ?></b>، وهراجع الصور وأرد عليك على واتساب في أقرب وقت.</p>
-    <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link('طلب استبدال رقم ' . $req['req_no'] . ' — طلب ' . $req['code'] . ' — المنتج: ' . $req['product'])) ?>">كلّمنا على واتساب</a>
-    <p class="muted small" style="margin-top:12px">الخطوة الجاية: ابعتلنا رسالة واتساب فيها رقم الطلب ده عشان نكمل معاك.</p>
-  </div>
-  <?php endif; ?>
-<?php else: ?>
+?>
 <h1 class="page-title">استبدال / استرجاع</h1>
+<?php if ($errors): ?>
+  <div class="note-box" style="border-color:#f0c0c0;background:#fdf3f3">
+    <?php foreach ($errors as $e): ?><p style="margin:4px 0"><?= esc($e) ?></p><?php endforeach; ?>
+  </div>
+<?php endif; ?>
+
+<?php if ($step === 'identify'): ?>
 <div class="panel">
-  <p class="muted small">الاستبدال متاح خلال 14 يوم من استلام الطلب. املأ البيانات وارفع صور المنتج، وهنرد عليك على واتساب.</p>
-  <?php if ($errors): ?>
-    <div class="note-box" style="border-color:#f0c0c0;background:#fdf3f3">
-      <?php foreach ($errors as $e): ?><p style="margin:4px 0"><?= esc($e) ?></p><?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-  <form method="post" enctype="multipart/form-data">
+  <p class="muted small">الاستبدال متاح خلال 14 يوم من استلام الطلب. اكتب رقم الموبايل أو رقم الطلب عشان نطلعلك طلبك.</p>
+  <form method="post">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
-    <label>الاسم بالكامل<input name="name" value="<?= esc($old['name']) ?>" required></label>
-    <label>رقم الموبايل<input name="phone" value="<?= esc($old['phone']) ?>" inputmode="tel" placeholder="01xxxxxxxxx" required></label>
-    <label>رقم الطلب<input name="code" value="<?= esc($old['code']) ?>" placeholder="E26121..." required></label>
-    <label>اسم المنتج<input name="product" value="<?= esc($old['product']) ?>" required></label>
-    <label>سبب الاستبدال<textarea name="reason" rows="4" required placeholder="اكتب المشكلة بالتفصيل"><?= esc($old['reason']) ?></textarea></label>
-    <label>صور المنتج (من 1 لـ 4 صور، jpg/png/webp، أقصى 6 ميجا للصورة)<input type="file" name="photos[]" accept="image/*" multiple required></label>
+    <label>رقم الموبايل أو رقم الطلب<input name="ident" value="<?= esc($ident) ?>" placeholder="01xxxxxxxxx أو E26121..." required></label>
+    <button class="btn primary">اعرض طلبي</button>
+  </form>
+</div>
+<?php else: ?>
+<div class="panel">
+  <p><b>طلب <?= esc($order['code']) ?></b> · <?= esc($order['name']) ?> · <?= esc(fmt_dt($order['created_at'])) ?></p>
+  <form method="post" enctype="multipart/form-data" id="exForm">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="submit">
+    <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
+    <label>القطعة اللي عايز تستبدلها
+      <select name="item_id" id="itemSel" required>
+        <option value="">اختار القطعة</option>
+        <?php foreach ($items as $it): ?>
+          <option value="<?= (int)$it['id'] ?>" data-price="<?= esc(number_format((float)$it['price'], 2, '.', '')) ?>"><?= esc($it['name']) ?> — <?= money($it['price']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>المنتج البديل
+      <select name="replacement_id" id="repSel" required>
+        <option value="">اختار البديل</option>
+        <?php foreach ($products as $p): ?>
+          <option value="<?= (int)$p['id'] ?>" data-price="<?= esc(number_format((float)$p['price'], 2, '.', '')) ?>"><?= esc($p['name_ar']) ?> — <?= money($p['price']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>صور القطعة في حالتها الحالية (من 1 لـ 4 صور، jpg/png/webp)<input type="file" name="photos[]" accept="image/*" multiple required></label>
+    <label>ملاحظات<textarea name="note" rows="4" required placeholder="اكتب المشكلة أو سبب الاستبدال بالتفصيل"></textarea></label>
+
+    <div class="pay-num" id="exCalc" style="display:none">
+      <span class="muted small" style="display:block">حساب فرق السعر</span>
+      <div class="small" id="exLines" style="margin-top:6px"></div>
+      <b id="exTotal" style="display:block;margin-top:8px"></b>
+      <span class="muted small">تقديري — بيتأكد بعد المراجعة، ولو العيب من عندنا الشحن بيبقى علينا.</span>
+    </div>
     <button class="btn primary">إرسال طلب الاستبدال</button>
   </form>
 </div>
+<script>
+(function () {
+  var ship = <?= json_encode((float)($order['shipping'] ?? 0)) ?>;
+  var i = document.getElementById('itemSel'), r = document.getElementById('repSel'),
+      box = document.getElementById('exCalc'),
+      lines = document.getElementById('exLines'), tot = document.getElementById('exTotal');
+  function fmt(n) { return n.toFixed(2) + ' ج.م'; }
+  function calc() {
+    var ip = parseFloat(i.value ? i.options[i.selectedIndex].getAttribute('data-price') : '');
+    var rp = parseFloat(r.value ? r.options[r.selectedIndex].getAttribute('data-price') : '');
+    if (isNaN(ip) || isNaN(rp)) { box.style.display = 'none'; return; }
+    var diff = rp - ip;
+    var sh = ship;
+    var total = diff + sh;
+    var html = '<div>فرق السعر: ' + (diff >= 0 ? fmt(diff) : 'رصيد لك ' + fmt(-diff)) + '</div>';
+    html += '<div>الشحن: ' + fmt(sh) + '</div>';
+    lines.innerHTML = html;
+    tot.textContent = total > 0 ? ('المطلوب دفعه: ' + fmt(total)) : (total < 0 ? ('رصيد لك: ' + fmt(-total)) : 'مفيش مبلغ مطلوب');
+    box.style.display = 'block';
+  }
+  i.addEventListener('change', calc); r.addEventListener('change', calc);
+})();
+</script>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

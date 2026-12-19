@@ -44,6 +44,7 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
   <p>هنتواصل معاك على واتساب على رقمك <b><?= esc($order['phone']) ?></b> لتأكيد التفاصيل.</p>
   <p class="muted small">ولو محتاج تكلمنا: واتساب المتجر <b><?= esc(wa_display()) ?></b> · <a class="ulink" href="<?= esc(wa_link('استفسار عن طلب ' . $order['code'])) ?>">كلّمنا على واتساب</a></p>
   <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link(implode("\n", $waLines))) ?>">ابعث الطلب على واتساب</a>
+  <p style="margin:14px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>">استبدال قطعة من الطلب</a> <span class="muted small">متاح خلال 14 يوم من الاستلام.</span></p>
 </div>
 
 <div class="panel">
@@ -70,7 +71,7 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
   <?php if ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box" style="background:#fbf3da">
       <b>الدفع: فودافون كاش — كامل قيمة الطلب</b>
-      <p style="margin:6px 0 0">بتحوّل <b><?= money($order['total']) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b> قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.</p>
+      <p style="margin:6px 0 0">بتحوّل <b><?= money($order['total']) ?></b> على فودافون كاش </p><div class="pay-num"><span class="muted small" style="display:block">رقم فودافون كاش</span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button></div><p style="margin:6px 0 0">قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.</p>
     </div>
   <?php elseif ($isCod && $dep > 0): ?>
     <div class="note-box" style="background:#fbf3da">
@@ -121,3 +122,24 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
   <p class="muted small">لو فيه أي مشكلة في المنتج، تقدر تعمل طلب استبدال من <a class="ulink" href="exchange.php">صفحة الاستبدال والاسترجاع</a> خلال 14 يوم من الاستلام.</p>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
+<script>
+(function () {
+  function done(btn) { var t = btn.textContent; btn.textContent = 'تم النسخ ✓'; setTimeout(function () { btn.textContent = t; }, 1800); }
+  function copy(text, btn) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(btn); }, function () { fallback(text, btn); });
+    } else { fallback(text, btn); }
+  }
+  function fallback(text, btn) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    try { document.execCommand('copy'); done(btn); } catch (e) { alert('انسخ الرقم يدويًا: ' + text); }
+    document.body.removeChild(ta);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.copy-num') : null;
+    if (b) { e.preventDefault(); copy(b.getAttribute('data-copy') || '', b); }
+  });
+})();
+</script>

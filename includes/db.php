@@ -15,6 +15,7 @@ function db(): PDO {
   $pdo = new PDO("mysql:host={$c['host']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], $opts);
   if (!$pdo->query("SHOW TABLES LIKE 'products'")->fetch()) install($pdo);
   // ترقية تلقائية: صور إضافية للمنتج + كود المنتج
+  try { $pdo->exec("ALTER TABLE order_events ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -86,10 +87,37 @@ function db(): PDO {
     images TEXT, status VARCHAR(20) NOT NULL DEFAULT 'new',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY (req_no), INDEX (order_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS return_events (
+    id INT AUTO_INCREMENT PRIMARY KEY, req_id INT NOT NULL, status VARCHAR(20) NOT NULL,
+    hidden TINYINT(1) NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (req_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS exchange_tries (
+    id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (ip)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  foreach ([
+    "ALTER TABLE return_requests ADD COLUMN item_id INT NULL",
+    "ALTER TABLE return_requests ADD COLUMN replacement_id INT NULL",
+    "ALTER TABLE return_requests ADD COLUMN replacement_name VARCHAR(160) NULL",
+    "ALTER TABLE return_requests ADD COLUMN our_fault TINYINT(1) NOT NULL DEFAULT 0",
+    "ALTER TABLE return_requests ADD COLUMN diff_amount DECIMAL(10,2) NOT NULL DEFAULT 0",
+    "ALTER TABLE return_requests ADD COLUMN ship_amount DECIMAL(10,2) NOT NULL DEFAULT 0",
+    "ALTER TABLE return_requests ADD COLUMN total_due DECIMAL(10,2) NOT NULL DEFAULT 0",
+    "ALTER TABLE return_requests ADD COLUMN amount_confirmed TINYINT(1) NOT NULL DEFAULT 0",
+    "ALTER TABLE return_requests ADD COLUMN admin_note TEXT NULL"
+  ] as $q) { try { $pdo->exec($q); } catch (Throwable $e) {} }
+  $pdo->exec("UPDATE return_requests SET status='review' WHERE status IN ('new','')");
+  $pdo->exec("UPDATE return_requests SET status='sent' WHERE status='done'");
   $pdo->exec("CREATE TABLE IF NOT EXISTS track_tries (
     id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (ip)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-  $pdo->exec("UPDATE orders SET status='processing' WHERE status IN ('new','confirmed')");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS visits (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, d DATE NOT NULL, page VARCHAR(60) NOT NULL,
+    ip_hash CHAR(40) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (d), INDEX (d, ip_hash)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  foreach (["ALTER TABLE orders ADD COLUMN received_amount DECIMAL(10,2) NULL", "ALTER TABLE orders ADD COLUMN received_at DATETIME NULL"] as $q) {
+    try { $pdo->exec($q); } catch (Throwable $e) { /* العمود موجود بالفعل */ }
+  }
   $pdo->exec("UPDATE orders SET status='delivered' WHERE status='done'");
   return $pdo;
 }

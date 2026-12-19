@@ -51,6 +51,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'del')
   header('Location: orders.php'); exit;
 }
 
+function order_delete_full(int $id): int {
+  $pdo = db(); $freed = 0;
+  $st = $pdo->prepare('SELECT code, receipt_img, product_img, label_img FROM orders WHERE id=?'); $st->execute([$id]);
+  $o = $st->fetch(); if (!$o) return 0;
+  $map = ['receipt_img' => '../uploads/receipts/', 'product_img' => '../uploads/', 'label_img' => '../uploads/'];
+  foreach ($map as $col => $dir) {
+    if (!empty($o[$col])) {
+      $f = __DIR__ . '/' . $dir . basename((string)$o[$col]);
+      if (is_file($f)) { $freed += (int)@filesize($f); @unlink($f); }
+    }
+  }
+  $rq = $pdo->prepare('SELECT id, images FROM return_requests WHERE order_id=? OR code=?'); $rq->execute([$id, (string)$o['code']]);
+  foreach ($rq->fetchAll() as $r) {
+    $imgs = json_decode((string)$r['images'], true);
+    if (is_array($imgs)) {
+      foreach ($imgs as $im) {
+        $f = __DIR__ . '/../uploads/returns/' . basename((string)$im);
+        if (is_file($f)) { $freed += (int)@filesize($f); @unlink($f); }
+      }
+    }
+    $pdo->prepare('DELETE FROM return_requests WHERE id=?')->execute([$r['id']]);
+  }
+  $pdo->prepare('DELETE FROM order_items WHERE order_id=?')->execute([$id]);
+  $pdo->prepare('DELETE FROM order_events WHERE order_id=?')->execute([$id]);
+  $pdo->prepare('DELETE FROM orders WHERE id=?')->execute([$id]);
+  return $freed;
+}
+
+$delPreview = null; $bulkPreview = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delcode') {
+  csrf_check();
+  $code = trim((string)($_POST['code'] ?? ''));
+  $st = db()->prepare('SELECT * FROM orders WHERE code=? LIMIT 1'); $st->execute([$code]);
+  $o = $st->fetch();
+  if (!$o) { header('Location: orders.php?delerr=1'); exit; }
+  if (($_POST['stage'] ?? '') === 'confirm') {
+    $freed = order_delete_full((int)$o['id']);
+    header('Location: orders.php?freed=' . $freed . '&delcode=' . urlencode((string)$o['code'])); exit;
+  }
+  $delPreview = ['code' => $o['code'], 'name' => $o['name'], 'total' => $o['total']];
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delbulk') {
+  csrf_check();
+  $status = (string)($_POST['status'] ?? '');
+  $all = ($status === 'all');
+  if (!$all && !isset(ORDER_STATUSES[$status])) { header('Location: orders.php?delerr=1'); exit; }
+  if ($all) {
+    $list = db()->query('SELECT id, code, name, total FROM orders ORDER BY id')->fetchAll();
+  } else {
+    $st = db()->prepare('SELECT id, code, name, total FROM orders WHERE status=? ORDER BY id'); $st->execute([$status]);
+    $list = $st->fetchAll();
+  }
+  $totalVal = 0.0; foreach ($list as $r) { $totalVal += (float)$r['total']; }
+  if (($_POST['stage'] ?? '') === 'confirm') {
+    if ($all && trim((string)($_POST['typed'] ?? '')) !== 'حذف') { header('Location: orders.php?typederr=1'); exit; }
+    $shown = array_map('intval', (array)($_POST['ids'] ?? []));
+    $freed = 0; $n = 0;
+    foreach ($list as $r) {
+      if ($shown && !in_array((int)$r['id'], $shown, true)) continue;
+      $freed += order_delete_full((int)$r['id']); $n++;
+    }
+    header('Location: orders.php?freed=' . $freed . '&delcount=' . $n . '&delstatus=' . urlencode($status)); exit;
+  }
+  $bulkPreview = ['status' => $status, 'all' => $all, 'rows' => $list, 'total' => $totalVal];
+}
+
 $viewId = (int)($_GET['id'] ?? 0);
 $order = null; $items = []; $events = [];
 if ($viewId) {
@@ -114,7 +180,39 @@ if ($order):
       <?php if (!empty($order['receipt_img'])): ?>
       <tr><th>إيصال التحويل</th><td><a href="order-receipt.php?id=<?= (int)$order['id'] ?>" target="_blank" rel="noopener"><img src="order-receipt.php?id=<?= (int)$order['id'] ?>" alt="إيصال التحويل" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e6e2d8"></a> <span class="muted small">اضغط للتكبير</span></td></tr>
       <?php endif; ?>
-      <tr><th>الدفع</th><td><?php if ($order['pay_method'] === 'vodafone'): ?>فودافون كاش — كامل المبلغ <b><?= money($order['total']) ?></b> على <b><?= esc(setting('vodafone')) ?></b><?php elseif ((float)($order['deposit'] ?? 0) > 0): ?>كاش عند الاستلام — مقدم الشحن <b><?= money($order['deposit']) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>، والباقي <b><?= money($order['due']) ?></b> للمندوب<?php else: ?>كاش عند الاستلام — <b><?= money($order['total']) ?></b> للمندوب، مفيش مقدم<?php endif; ?></td></tr>
+      <tr><th>الدفع</th><td><?php if ($order['pay_method'] === 'vodafone'): ?>فودافون كاش — كامل المبلغ <b><?= money($order['total']) ?></b> على <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div><?php elseif ((float)($order['deposit'] ?? 0) > 0): ?>كاش عند الاستلام — مقدم الشحن <b><?= money($order['deposit']) ?></b> على فودافون كاش <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div>، والباقي <b><?= money($order['due']) ?></b> للمندوب<?php else: ?>كاش عند الاستلام — <b><?= money($order['total']) ?></b> للمندوب، مفيش مقدم<?php endif; ?></td></tr>
+      <?php $isDone = ($order['status'] === 'delivered'); $isNew = ($order['status'] === 'new'); $dep = (float)($order['deposit'] ?? 0); ?>
+      <tr><th>المستلم</th><td>
+        <?php if ($isNew): ?><b>0.00</b> <span class="muted small">— الطلب جديد ولسه مااتراجعش، مفيش مبالغ محتسبة. أول ما تحوّله «قيد التنفيذ» المقدم يتحسب مستلم.</span>
+        <?php elseif ($isDone): ?><b style="color:#1f7a45"><?= money((float)$order['total']) ?></b> <span class="muted small">— الطلب تم تسليمه، كامل المبلغ اتحسب في المبيعات المكتملة</span>
+        <?php elseif ($dep > 0): ?><b style="color:#1f7a45"><?= money($dep) ?></b> <span class="muted small">— مقدم الشحن المستلم (فودافون كاش)</span>
+        <?php else: ?><b>0.00</b> <span class="muted small" style="color:#a3522b">— مفيش مقدم مسجل على الطلب ده، فمحتسبش أي مبلغ مستلم</span><?php endif; ?>
+      </td></tr>
+      <tr><th>واتساب</th><td>
+        <?php
+          $waphone = wa_intl($order['phone']);
+          $itemsTxt = [];
+          foreach ($items as $it) { $itemsTxt[] = $it['name'] . ' × ' . (int)$it['qty']; }
+          $itemsTxt = $itemsTxt ? implode('، ', $itemsTxt) : 'طلبك';
+          $waMsgs = [
+            'تأكيد الطلب' => 'مرحبًا ' . $order['name'] . '، بنأكد طلبك رقم ' . $order['code'] . ': ' . $itemsTxt . ' — الإجمالي ' . money($order['total']) . '. لو محتاج أي تعديل قولّي.',
+            'الرقم اللي حوّلت عليه غلط' => 'مرحبًا ' . $order['name'] . '، بخصوص طلبك رقم ' . $order['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني ابعتلي صورة التحويل ونراجع الطلب. آسفين على اللبس.',
+            'تم شحن طلبك' => 'مرحبًا ' . $order['name'] . '، طلبك رقم ' . $order['code'] . ' اتشحن وفي الطريق إليك. تابع طلبك من هنا: ' . track_link($order),
+            'تم تسليم الطلب' => 'مرحبًا ' . $order['name'] . '، طلبك رقم ' . $order['code'] . ' تم تسليمه. شكرًا ليك!',
+          ];
+        ?>
+        <details class="wa-menu">
+          <summary class="btn sm">واتساب للعميل</summary>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+            <?php foreach ($waMsgs as $lab => $txt): ?>
+              <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc($waphone) ?>?text=<?= rawurlencode($txt) ?>"><?= esc($lab) ?></a>
+            <?php endforeach; ?>
+            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc($waphone) ?>">رسالة فاضية</a>
+          </div>
+          <p class="muted small" style="margin:8px 0 0">بيفتح واتساب على <?= esc($waphone) ?>. مفيش أي رسالة بتتبعت لوحدها.</p>
+        </details>
+      </td></tr>
+
       <?php if ($order['pay_method'] === 'cod' && (float)$order['deposit'] > 0): ?>
         <tr><th>مقدم الشحن (فودافون كاش)</th><td><b><?= money($order['deposit']) ?></b></td></tr>
         <tr><th>الباقي عند الاستلام</th><td><b><?= money($order['due']) ?></b></td></tr>
@@ -163,7 +261,7 @@ if ($order):
       $lastIdx = count($events) - 1;
       foreach ($events as $i => $ev): ?>
         <li class="on <?= $i === $lastIdx ? 'now' : '' ?>">
-          <div class="tl-t"><?= esc(status_label($ev['status'])) ?></div>
+          <div class="tl-t"><?= esc(status_label($ev['status'])) ?><?= !empty($ev['hidden']) ? ' <span class="small" style="color:#a3522b">(تصحيح — اتشالت من صفحة العميل)</span>' : '' ?></div>
           <div class="tl-d"><?= esc(fmt_dt($ev['created_at'])) ?></div>
         </li>
       <?php endforeach; ?>
@@ -205,13 +303,82 @@ if ($order):
 <?php else:
   $rows = db()->query('SELECT * FROM orders ORDER BY id DESC LIMIT 200')->fetchAll();
 ?>
+
+  <?php $freed = isset($_GET['freed']) ? (int)$_GET['freed'] : -1; if ($freed >= 0): ?>
+    <div class="note-box" style="background:#eef7f0">
+      <b>تم الحذف</b>
+      <p style="margin:6px 0 0">
+        <?php if (isset($_GET['delcode'])): ?>الطلب <b><?= esc((string)$_GET['delcode']) ?></b> اتحذف.<?php endif; ?>
+        <?php if (isset($_GET['delcount'])): ?><b><?= (int)$_GET['delcount'] ?></b> طلب اتحذفوا.<?php endif; ?>
+        المساحة اللي اتفرغت: <b><?= $freed >= 1048576 ? number_format($freed / 1048576, 1) . ' ميجا' : number_format($freed / 1024, 0) . ' كيلو' ?></b>.
+      </p>
+    </div>
+  <?php endif; ?>
+  <?php if (isset($_GET['delerr'])): ?><div class="note-box" style="background:#fdf3f3"><b>مفيش طلب بالكود ده.</b></div><?php endif; ?>
+  <div class="panel">
+    <h2>حذف طلب بالكود</h2>
+    <?php if ($delPreview): ?>
+      <div class="note-box" style="background:#fdf3f3">
+        <b>متأكد إنك عايز تحذف الطلب ده؟</b>
+        <p style="margin:6px 0 0">رقم الطلب <b><?= esc($delPreview['code']) ?></b> — العميل <b><?= esc($delPreview['name']) ?></b> — الإجمالي <b><?= money($delPreview['total']) ?></b></p>
+        <p class="muted small" style="margin:6px 0 0">هيتحذف معاه الإيصال وصور الاستبدال، ومش هينفع نرجّعه.</p>
+        <form method="post" style="margin-top:10px"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delcode"><input type="hidden" name="stage" value="confirm"><input type="hidden" name="code" value="<?= esc($delPreview['code']) ?>"><button class="btn primary">أيوه، احذف <?= esc($delPreview['code']) ?></button></form>
+      </div>
+    <?php else: ?>
+      <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delcode"><input type="hidden" name="stage" value="preview">
+        <label style="flex:1 1 220px">رقم الطلب (الكود)<input name="code" placeholder="مثال: E261219C556" required></label>
+        <button class="btn">معاينة الحذف</button>
+      </form>
+      <p class="muted small" style="margin:8px 0 0">الحذف بالكود بس، مش بالترتيب في الجدول. هتشوف الكود واسم العميل والإجمالي قبل التأكيد.</p>
+    <?php endif; ?>
+  </div>
+
+  <div class="panel">
+    <h2>حذف طلبات بحالة معينة</h2>
+    <?php if (isset($_GET['typederr'])): ?><div class="note-box" style="background:#fdf3f3;margin-bottom:10px">ماحذفتش حاجة: لازم تكتب كلمة «حذف» في الخانة عشان تأكد حذف كل الطلبات.</div><?php endif; ?>
+    <?php if ($bulkPreview): ?>
+      <div class="note-box" style="background:#fdf3f3">
+        <b><?= count($bulkPreview['rows']) ?> طلب<?= $bulkPreview['all'] ? ' (كل الطلبات)' : ' بحالة «' . esc(status_label($bulkPreview['status'])) . '»' ?> — بإجمالي <?= money((float)$bulkPreview['total']) ?></b>
+        <?php if (!$bulkPreview['rows']): ?>
+          <p class="muted" style="margin:6px 0 0">مفيش طلبات بالحالة دي.</p>
+        <?php else: ?>
+          <p class="small" style="margin:6px 0 0;word-break:break-word"><?= esc(implode(' · ', array_map(function ($r) { return $r['code'] . ' — ' . $r['name'] . ' — ' . money($r['total']); }, $bulkPreview['all'] ? $bulkPreview['rows'] : array_slice($bulkPreview['rows'], 0, 50)))) ?><?= (!$bulkPreview['all'] && count($bulkPreview['rows']) > 50) ? ' …' : '' ?></p>
+          <form method="post" style="margin-top:10px" id="bulkConfirmForm">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delbulk"><input type="hidden" name="stage" value="confirm"><input type="hidden" name="status" value="<?= esc($bulkPreview['status']) ?>">
+            <?php foreach ($bulkPreview['rows'] as $r): ?><input type="hidden" name="ids[]" value="<?= (int)$r['id'] ?>"><?php endforeach; ?>
+            <?php if ($bulkPreview['all']): ?>
+              <p class="small" style="margin:0 0 6px;color:#8a1c1c"><b>ده هيمسح كل الطلبات اللي فوق. مفيش رجوع.</b> اكتب كلمة <b>حذف</b> في الخانة دي عشان الزرار يشتغل.</p>
+              <input name="typed" id="typedDel" autocomplete="off" placeholder="اكتب: حذف" style="max-width:180px;margin-bottom:8px">
+            <?php endif; ?>
+            <button class="btn primary" id="bulkGoBtn" <?= $bulkPreview['all'] ? 'disabled' : '' ?>>أيوه، احذف <?= count($bulkPreview['rows']) ?> طلب</button>
+          </form>
+          <?php if ($bulkPreview['all']): ?>
+          <script>
+          (function(){var i=document.getElementById('typedDel'),b=document.getElementById('bulkGoBtn');
+          if(i&&b){i.addEventListener('input',function(){b.disabled=(i.value.trim()!=='حذف');});}})();
+          </script>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+    <?php else: ?>
+      <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delbulk"><input type="hidden" name="stage" value="preview">
+        <label style="flex:1 1 200px">الحالة
+          <select name="status"><?php foreach (ORDER_STATUSES as $k => $lab): ?><option value="<?= esc($k) ?>"><?= esc($lab) ?></option><?php endforeach; ?><option value="all">الكل (كل الطلبات)</option></select>
+        </label>
+        <button class="btn">معاينة العدد والأكواد</button>
+      </form>
+      <p class="muted small" style="margin:8px 0 0">مفيش حاجة بتتحذف قبل ما تشوف العدد والأكواد وتأكد.</p>
+    <?php endif; ?>
+  </div>
   <div class="panel">
     <p style="margin:0 0 10px"><a class="btn sm" href="orders-export.php">تصدير الطلبات (CSV)</a> <span class="muted small">نسخة كاملة من كل الطلبات تفتحها على إكسل.</span></p>
     <?php if (!$rows): ?>
       <p class="muted">لسه مفيش طلبات.</p>
     <?php else: ?>
     <table class="table cards">
-      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الموبايل</th><th>تفاصيل زيادة</th><th>المحافظة</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
+      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الموبايل</th><th>تفاصيل زيادة</th><th>المحافظة</th><th>الإجمالي</th><th>الدفع</th><th>المستلم</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($rows as $o): ?>
         <tr>
@@ -222,10 +389,12 @@ if ($order):
           <td data-label="المحافظة"><?= esc(gov_name($o['governorate'])) ?></td>
           <td data-label="الإجمالي"><?= money($o['total']) ?></td>
           <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if (!empty($o['receipt_img'])): ?> <span class="badge" style="background:#eef7f0;color:#1f7a45">إيصال ✓</span><?php endif; ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
+          <td data-label="المستلم"><?php if ($o['status'] === 'new' || $o['status'] === 'cancelled'): ?><span class="muted">0.00</span><?php elseif ($o['status'] === 'delivered'): ?><b style="color:#1f7a45"><?= money((float)$o['total']) ?></b><?php elseif ((float)($o['deposit'] ?? 0) > 0): ?><b style="color:#1f7a45"><?= money((float)$o['deposit']) ?></b><?php else: ?><span class="muted" title="مفيش مقدم مسجل">0.00</span><?php endif; ?></td>
           <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
           <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
-            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a></td>
+            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a>
+            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
@@ -234,3 +403,15 @@ if ($order):
   </div>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
+<script>
+(function () {
+  function done(b) { var t = b.textContent; b.textContent = 'تم النسخ ✓'; setTimeout(function () { b.textContent = t; }, 1800); }
+  function fb(text, b) { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.top = '-1000px'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length); try { document.execCommand('copy'); done(b); } catch (e) { alert('انسخ الرقم يدويًا: ' + text); } document.body.removeChild(ta); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.copy-num') : null;
+    if (!b) return; e.preventDefault();
+    var text = b.getAttribute('data-copy') || '';
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(function () { done(b); }, function () { fb(text, b); }); } else { fb(text, b); }
+  });
+})();
+</script>

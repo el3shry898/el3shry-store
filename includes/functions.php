@@ -118,13 +118,40 @@ function product_image(?string $f): string { return $f && is_file(__DIR__ . '/..
 
 // ---------- حالات الطلب ومتابعته ----------
 if (!defined('ORDER_STATUSES')) {
-  define('ORDER_STATUSES', ['processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم', 'cancelled' => 'ملغي']);
+  define('ORDER_STATUSES', ['new' => 'جديد', 'processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم', 'cancelled' => 'ملغي']);
 }
 function status_label(string $k): string { return ORDER_STATUSES[$k] ?? $k; }
+// جملة للعميل توضح معنى الحالة من غير ما تبان كأنها دفعة
+function status_note(string $k): string {
+  $m = [
+    'new' => 'طلبك وصل وبنراجعه. مش محتاج تعمل أي حاجة دلوقتي.',
+    'processing' => 'طلبك اتأكد وجاري التجهيز.',
+    'shipped' => 'طلبك اتشحن وفي الطريق إليك.',
+    'delivered' => 'طلبك تم تسليمه. شكرًا ليك.',
+    'cancelled' => 'الطلب ملغي.',
+  ];
+  return $m[$k] ?? '';
+}
 if (!defined('RETURN_STATUSES')) {
-  define('RETURN_STATUSES', ['new' => 'جديد', 'review' => 'قيد المراجعة', 'done' => 'تم']);
+  define('RETURN_STATUSES', ['review' => 'قيد المراجعة', 'accepted' => 'مقبول', 'received' => 'استلمت القطعة', 'sent' => 'تم إرسال البديل', 'rejected' => 'مرفوض']);
 }
 function ret_status_label(string $k): string { return RETURN_STATUSES[$k] ?? $k; }
+function ret_status_note(string $k): string {
+  $m = [
+    'review' => 'طلب الاستبدال وصل وبنراجعه.',
+    'accepted' => 'وافقنا على طلب الاستبدال، وهنستلم القطعة قريب.',
+    'received' => 'استلمنا القطعة وبنفحصها.',
+    'sent' => 'البديل اتبعتلك.',
+    'rejected' => 'طلب الاستبدال مرفوض. شوف السبب تحت.',
+  ];
+  return $m[$k] ?? '';
+}
+// فرق السعر + الشحن لطلب الاستبدال
+function exchange_breakdown(float $origPrice, float $repPrice, float $ship, bool $ourFault): array {
+  $diff = round($repPrice - $origPrice, 2);
+  $ship = $ourFault ? 0.0 : round($ship, 2);
+  return ['diff' => $diff, 'ship' => $ship, 'total' => round($diff + $ship, 2)];
+}
 // مقارنة أرقام الموبايل: آخر 10 أرقام (01012345678 و +201012345678 و 00201012345678 كلهم نفس الرقم)
 function norm_phone(string $p): string {
   $d = preg_replace('/\D/', '', $p);
@@ -140,14 +167,39 @@ function base_url(): string {
 function track_link(array $order): string {
   return base_url() . 'track.php?code=' . rawurlencode($order['code']) . '&phone=' . rawurlencode($order['phone']);
 }
-function order_events(int $oid): array {
-  $st = db()->prepare('SELECT * FROM order_events WHERE order_id=? ORDER BY id'); $st->execute([$oid]);
+function order_events(int $oid, bool $visibleOnly = false): array {
+  $sql = 'SELECT * FROM order_events WHERE order_id=?' . ($visibleOnly ? ' AND hidden=0' : '') . ' ORDER BY id';
+  $st = db()->prepare($sql); $st->execute([$oid]);
   return $st->fetchAll();
 }
+// ترتيب الحالات: العميل مايشوفش الطلب بيرجع لورا
+function status_rank(string $k): int { $r = ['new' => 0, 'processing' => 1, 'shipped' => 2, 'delivered' => 3]; return $r[$k] ?? -1; }
 function order_log(int $oid, string $status): void {
-  $ev = order_events($oid);
+  $ev = order_events($oid, true);
   if ($ev && end($ev)['status'] === $status) return;
   db()->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, $status]);
+}
+// إخفاء أحداث صفحة العميل اللي بعد الحالة الجديدة (لو رجعنا لورا) من غير ما نمسح سجل الأدمن
+function order_events_reconcile(int $oid, string $status): bool {
+  $rank = status_rank($status);
+  if ($rank < 0) return false;
+  $higher = [];
+  foreach (['new', 'processing', 'shipped', 'delivered'] as $k) { if (status_rank($k) > $rank) $higher[] = $k; }
+  if ($higher) {
+    $in = implode(',', array_fill(0, count($higher), '?'));
+    db()->prepare('UPDATE order_events SET hidden=1 WHERE order_id=? AND hidden=0 AND status IN (' . $in . ')')
+      ->execute(array_merge([$oid], $higher));
+  }
+  $ex = db()->prepare('SELECT id FROM order_events WHERE order_id=? AND status=? ORDER BY id DESC LIMIT 1');
+  $ex->execute([$oid, $status]);
+  $eid = $ex->fetchColumn();
+  if ($eid) {
+    // نسخة واحدة بس من كل حالة: نخفي أي نسخة أقدم منها
+    db()->prepare('UPDATE order_events SET hidden=1 WHERE order_id=? AND status=? AND id<>?')->execute([$oid, $status, $eid]);
+    db()->prepare('UPDATE order_events SET hidden=0 WHERE id=?')->execute([$eid]);
+    return true;
+  }
+  return false;
 }
 function order_set_status(int $oid, string $status): void {
   if (!isset(ORDER_STATUSES[$status])) return;
@@ -161,7 +213,7 @@ function order_set_status(int $oid, string $status): void {
   }
   $args[] = $oid;
   db()->prepare('UPDATE orders SET ' . implode(',', $sets) . ' WHERE id=?')->execute($args);
-  order_log($oid, $status);
+  if (!order_events_reconcile($oid, $status)) order_log($oid, $status);
 }
 function fmt_dt(?string $d): string {
   if (!$d) return '';
@@ -180,5 +232,6 @@ function wa_intl(string $p): string {
 // رسالة إشعار العميل بحالة الطلب
 function order_notify_msg(array $order): string {
   return "طلبك رقم " . $order['code'] . "\nالحالة الجديدة: " . status_label($order['status'])
+    . (status_note($order['status']) !== '' ? "\n" . status_note($order['status']) : '')
     . "\nتابع طلبك من هنا:\n" . track_link($order);
 }
