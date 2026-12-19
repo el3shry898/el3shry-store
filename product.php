@@ -142,7 +142,7 @@ $mainImg = $gallery ? $gallery[0] : null;
   <form method="post" action="product.php?id=<?= (int)$p['id'] ?>#reviews" class="review-form">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="review_submit" value="1">
-    <div style="position:absolute;left:-9999px" aria-hidden="true"><label>موقعك<input name="r_website" tabindex="-1" autocomplete="off"></label></div>
+    <div style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0" aria-hidden="true"><label>موقعك<input name="r_website" tabindex="-1" autocomplete="off"></label></div>
     <label>اسمك<input name="r_name" required maxlength="80"></label>
     <label>إيميلك (اختياري — مش بينشر)<input name="r_email" type="email" maxlength="120"></label>
     <label>تقييمك
