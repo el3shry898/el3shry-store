@@ -13,7 +13,7 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <title><?= esc($pageTitle) ?> | <?= esc(setting('store_name', 'El3shry Store')) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261219">
 </head>
 <body>
 <header class="site-header">
