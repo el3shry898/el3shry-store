@@ -67,7 +67,7 @@ $mainImg = $gallery ? $gallery[0] : null;
 <?php if (!$p['is_active']): ?><div class="preview-note"><?= esc(L('معاينة إدارية: المنتج ده مخفي عن المتجر لحد ما تحبه.', 'Admin preview: this product is hidden from the store until you publish it.')) ?></div><?php endif; ?>
 <div class="product-page">
   <div class="p-img">
-    <img id="pimg" src="<?= esc(product_image($mainImg)) ?>" alt="<?= esc(pname($p)) ?>">
+    <a id="pimglink" class="p-img-link" href="<?= esc(product_image($mainImg)) ?>" target="_blank" rel="noopener" title="<?= esc(L('اعرض الصورة بالحجم الكامل', 'Open the full-size photo')) ?>"><img id="pimg" src="<?= esc(product_image($mainImg)) ?>" alt="<?= esc(pname($p)) ?>"></a>
     <?php if (count($gallery) > 1): ?>
     <div class="thumbs">
       <?php foreach ($gallery as $i => $gi): $u = product_image($gi); ?>
@@ -80,6 +80,8 @@ $mainImg = $gallery ? $gallery[0] : null;
       for (var i = 0; i < thumbs.length; i++) {
         thumbs[i].addEventListener('click', function () {
           document.getElementById('pimg').src = this.getAttribute('data-src');
+          var lk = document.getElementById('pimglink');
+          if (lk) lk.href = this.getAttribute('data-src');
           for (var j = 0; j < thumbs.length; j++) { thumbs[j].className = 'thumb'; }
           this.className = 'thumb on';
         });
