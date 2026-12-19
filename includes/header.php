@@ -15,15 +15,17 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261219i">
+<link rel="stylesheet" href="css/style.css?v=20261219o">
 </head>
 <body>
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="index.php"><img class="logo" src="img/mark-gold.png?v=2" alt="El3shry Store"><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></a>
+    <?php $self = basename($_SERVER['SCRIPT_NAME'] ?? ''); $curSlug = $_GET['slug'] ?? ''; ?>
     <nav class="nav">
-      <a href="index.php">الرئيسية</a>
-      <?php foreach ($cats as $c): ?><a href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?></a><?php endforeach; ?>
+      <a class="<?= $self === 'index.php' ? 'active' : '' ?>" href="index.php">الرئيسية</a>
+      <a class="offer-link <?= $self === 'offers.php' ? 'active' : '' ?>" href="offers.php">العروض</a>
+      <?php foreach ($cats as $c): ?><a class="<?= ($self === 'category.php' && $curSlug === $c['slug']) ? 'active' : '' ?>" href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?></a><?php endforeach; ?>
     </nav>
     <a class="cart-btn" href="cart.php">السلة <span class="count"><?= cart_count() ?></span></a>
   </div>
