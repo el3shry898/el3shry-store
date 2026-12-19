@@ -16,7 +16,7 @@ $cats = db()->query('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.catego
         <div class="p-body">
           <span class="tag"><?= esc($p['cat_name']) ?></span>
           <b><?= esc($p['name_ar']) ?></b>
-          <span class="price"><?= money($p['price']) ?></span>
+          <span class="price"><?= money($p['price']) ?></span><?php if ((int)($p['stock'] ?? 1) <= 0): ?> <span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?>
         </div>
       </a>
     <?php endforeach; ?>
