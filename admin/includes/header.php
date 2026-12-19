@@ -13,13 +13,15 @@ $newOrders = (int)db()->query("SELECT COUNT(*) c FROM orders WHERE status='new'"
 <title><?= esc($title) ?> | <?= esc(setting('store_name', 'El3shry Store')) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../css/style.css?v=20261219">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="apple-touch-icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/style.css?v=20261219fb">
 <script src="../js/app.js" defer></script>
 </head>
 <body>
 <div class="admin-shell">
   <aside class="admin-side">
-    <div class="brand"><span class="logo">E</span><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></div>
+    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
