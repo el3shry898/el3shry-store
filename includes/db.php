@@ -12,6 +12,9 @@ function db(): PDO {
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'phone2'")->fetch()) {
+    $pdo->exec("ALTER TABLE orders ADD COLUMN phone2 VARCHAR(30) NULL AFTER phone, ADD COLUMN extra TEXT NULL AFTER note");
+  }
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'sku'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN sku VARCHAR(40) NULL AFTER name_ar");
   }
@@ -33,8 +36,8 @@ function install(PDO $p): void {
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) $t");
   $p->exec("CREATE TABLE orders (
     id INT AUTO_INCREMENT PRIMARY KEY, code VARCHAR(20) NOT NULL, token VARCHAR(40) NOT NULL,
-    name VARCHAR(100) NOT NULL, phone VARCHAR(30) NOT NULL, address VARCHAR(300) NOT NULL,
-    governorate VARCHAR(40) NOT NULL, note TEXT, pay_method ENUM('vodafone','cod') NOT NULL,
+    name VARCHAR(100) NOT NULL, phone VARCHAR(30) NOT NULL, phone2 VARCHAR(30) NULL, address VARCHAR(300) NOT NULL,
+    governorate VARCHAR(40) NOT NULL, note TEXT, extra TEXT, pay_method ENUM('vodafone','cod') NOT NULL,
     total DECIMAL(10,2) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'new',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) $t");
   $p->exec("CREATE TABLE order_items (
