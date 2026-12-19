@@ -5,6 +5,9 @@ $active = $active ?? '';
 $title = $title ?? 'لوحة التحكم';
 $newOrders = (int)db()->query("SELECT COUNT(*) c FROM orders WHERE status='new'")->fetch()['c'];
 $newRets = (int)db()->query("SELECT COUNT(*) c FROM return_requests WHERE status='new'")->fetch()['c'];
+$lastLogin = (string)setting('last_admin_login', '');
+$failedLogins = (int)db()->query("SELECT COUNT(*) c FROM login_tries WHERE ok=0 AND created_at > '" . ($lastLogin !== '' ? $lastLogin : '1970-01-01 00:00:00') . "'")->fetch()['c'];
+$pendingReviews = (int)db()->query("SELECT COUNT(*) c FROM product_reviews WHERE status='pending'")->fetch()['c'];
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -16,7 +19,7 @@ $newRets = (int)db()->query("SELECT COUNT(*) c FROM return_requests WHERE status
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219zz">
+<link rel="stylesheet" href="../css/style.css?v=20261219z4">
 <script src="../js/app.js" defer></script>
 </head>
 <body>
@@ -25,6 +28,7 @@ $newRets = (int)db()->query("SELECT COUNT(*) c FROM return_requests WHERE status
     <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span><?= esc(setting('store_name', 'El3shry Store')) ?></span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
+    <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
     <a class="<?= $active === 'returns' ? 'active' : '' ?>" href="returns.php">طلبات الاستبدال<?= $newRets ? ' (' . $newRets . ')' : '' ?></a>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
     <a class="<?= $active === 'cats' ? 'active' : '' ?>" href="categories.php">الأقسام</a>
@@ -32,6 +36,8 @@ $newRets = (int)db()->query("SELECT COUNT(*) c FROM return_requests WHERE status
     <a class="<?= $active === 'settings' ? 'active' : '' ?>" href="settings.php">الإعدادات</a>
     <a class="<?= $active === 'backup' ? 'active' : '' ?>" href="backup.php">نسخة احتياطية</a>
     <a href="../index.php" target="_blank" rel="noopener">فتح المتجر</a>
+    <a class="<?= $active === 'logins' ? 'active' : '' ?>" href="logins.php">محاولات الدخول<?php if ($failedLogins > 0): ?> <span style="background:#c02626;color:#fff;border-radius:999px;padding:1px 7px;font-size:.75rem"><?= $failedLogins ?></span><?php endif; ?></a>
+    <a class="<?= $active === 'password' ? 'active' : '' ?>" href="password.php">تغيير كلمة السر</a>
     <a href="logout.php">تسجيل الخروج</a>
   </aside>
   <main class="admin-main">
