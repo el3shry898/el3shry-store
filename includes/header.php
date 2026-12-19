@@ -10,12 +10,32 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= esc($pageTitle) ?> | <?= esc(setting('store_name', 'El3shry Store')) ?></title>
+<?php
+$__site = setting('store_name', 'El3shry Store');
+$__ogTitle = isset($ogTitle) && $ogTitle !== '' ? $ogTitle : ($pageTitle . ' | ' . $__site);
+$__ogDesc = isset($ogDesc) && $ogDesc !== '' ? $ogDesc : 'ساعات، إكسسوارات، ذهب، محافظ ورفايف — الدفع كاش عند الاستلام أو فودافون كاش، وشحن لكل محافظات مصر.';
+$__ogImg = isset($ogImage) && $ogImage !== '' ? $ogImage : (base_url() . 'img/mark-gold.png');
+$__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), '/');
+?>
+<title><?= esc($pageTitle) ?> | <?= esc($__site) ?></title>
+<meta name="description" content="<?= esc($__ogDesc) ?>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="<?= esc($__site) ?>">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="<?= esc($__ogTitle) ?>">
+<meta property="og:description" content="<?= esc($__ogDesc) ?>">
+<meta property="og:image" content="<?= esc($__ogImg) ?>">
+<meta property="og:image:alt" content="<?= esc($__ogTitle) ?>">
+<meta property="og:url" content="<?= esc($__ogUrl) ?>">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="<?= esc($__ogTitle) ?>">
+<meta name="twitter:description" content="<?= esc($__ogDesc) ?>">
+<meta name="twitter:image" content="<?= esc($__ogImg) ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261219zz">
+<link rel="stylesheet" href="css/style.css?v=20261219z4">
 </head>
 <body>
 <header class="site-header">
