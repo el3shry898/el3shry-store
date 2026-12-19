@@ -156,3 +156,10 @@ form.inline input[type=number]{width:80px}
   .cart-total .btn,.checkout .btn{width:100%}
   h2{font-size:1.1rem}
 }
+
+/* brand mark image */
+.brand img.logo{width:56px;height:44px;background:none;border-radius:0;object-fit:contain}
+.site-header .brand span{font-size:1.05rem;letter-spacing:.3px}
+.login-mark{width:88px;height:auto;display:block;margin:0 auto 8px}
+.admin-side .brand img.logo{width:34px;height:34px}
+@media (max-width:480px){.brand img.logo{width:46px;height:36px}}
