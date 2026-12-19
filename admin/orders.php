@@ -41,6 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'del')
   $oid = (int)($_POST['id'] ?? 0);
   if ($oid) {
     $pdo = db();
+    $st = $pdo->prepare('SELECT receipt_img FROM orders WHERE id=?'); $st->execute([$oid]);
+    $rc = $st->fetch()['receipt_img'] ?? null;
+    if ($rc && is_file(__DIR__ . '/../uploads/receipts/' . basename($rc))) @unlink(__DIR__ . '/../uploads/receipts/' . basename($rc));
     $pdo->prepare('DELETE FROM order_items WHERE order_id=?')->execute([$oid]);
     $pdo->prepare('DELETE FROM order_events WHERE order_id=?')->execute([$oid]);
     $pdo->prepare('DELETE FROM orders WHERE id=?')->execute([$oid]);
@@ -108,6 +111,9 @@ if ($order):
       <tr><th>تفاصيل زيادة</th><td><b><?= $order['extra'] ? nl2br(esc($order['extra'])) : '—' ?></b></td></tr>
       <tr><th>ملاحظات</th><td><?= esc($order['note'] ?: '—') ?></td></tr>
       <tr><th>الشحن</th><td><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني' ?></td></tr>
+      <?php if (!empty($order['receipt_img'])): ?>
+      <tr><th>إيصال التحويل</th><td><a href="order-receipt.php?id=<?= (int)$order['id'] ?>" target="_blank" rel="noopener"><img src="order-receipt.php?id=<?= (int)$order['id'] ?>" alt="إيصال التحويل" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e6e2d8"></a> <span class="muted small">اضغط للتكبير</span></td></tr>
+      <?php endif; ?>
       <tr><th>الدفع</th><td><?php if ($order['pay_method'] === 'vodafone'): ?>فودافون كاش — كامل المبلغ <b><?= money($order['total']) ?></b> على <b><?= esc(setting('vodafone')) ?></b><?php elseif ((float)($order['deposit'] ?? 0) > 0): ?>كاش عند الاستلام — مقدم الشحن <b><?= money($order['deposit']) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>، والباقي <b><?= money($order['due']) ?></b> للمندوب<?php else: ?>كاش عند الاستلام — <b><?= money($order['total']) ?></b> للمندوب، مفيش مقدم<?php endif; ?></td></tr>
       <?php if ($order['pay_method'] === 'cod' && (float)$order['deposit'] > 0): ?>
         <tr><th>مقدم الشحن (فودافون كاش)</th><td><b><?= money($order['deposit']) ?></b></td></tr>
@@ -200,6 +206,7 @@ if ($order):
   $rows = db()->query('SELECT * FROM orders ORDER BY id DESC LIMIT 200')->fetchAll();
 ?>
   <div class="panel">
+    <p style="margin:0 0 10px"><a class="btn sm" href="orders-export.php">تصدير الطلبات (CSV)</a> <span class="muted small">نسخة كاملة من كل الطلبات تفتحها على إكسل.</span></p>
     <?php if (!$rows): ?>
       <p class="muted">لسه مفيش طلبات.</p>
     <?php else: ?>
@@ -214,7 +221,7 @@ if ($order):
           <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>
           <td data-label="المحافظة"><?= esc(gov_name($o['governorate'])) ?></td>
           <td data-label="الإجمالي"><?= money($o['total']) ?></td>
-          <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
+          <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if (!empty($o['receipt_img'])): ?> <span class="badge" style="background:#eef7f0;color:#1f7a45">إيصال ✓</span><?php endif; ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
           <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
           <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
