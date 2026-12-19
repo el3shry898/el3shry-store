@@ -1,10 +1,11 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/lang.php';
 start_session();
 $id = (int)($_GET['id'] ?? 0);
 $isAdmin = !empty($_SESSION['admin']);
-$st = db()->prepare('SELECT p.*, c.name_ar AS cat_name, c.slug AS cat_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?');
+$st = db()->prepare('SELECT p.*, c.name_ar AS cat_name, c.name_en AS cat_name_en, c.slug AS cat_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?');
 $st->execute([$id]); $p = $st->fetch();
 // المنتج المخفي بيتشاف للإدارة بس (معاينة قبل النشر)
 if ($p && !$p['is_active'] && !$isAdmin) { $p = null; }
@@ -17,7 +18,7 @@ if ($p) {
     if ($row['image'] && !in_array($row['image'], $gallery, true)) $gallery[] = $row['image'];
   }
 }
-$pageTitle = $p ? $p['name_ar'] : 'المنتج غير موجود';
+$pageTitle = $p ? pname($p) : L('المنتج غير موجود','Product not found');
 $rvErrors = []; $rvDone = !empty($_GET['rv']);
 $reviews = []; $rvAvg = 0; $rvCount = 0;
 if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_submit'])) {
@@ -52,9 +53,9 @@ if ($p) {
 if ($p) {
   $__op0 = offer_price_of($p);
   $__unit0 = ($__op0 !== null && (($_GET['o'] ?? '') === '1')) ? $__op0 : (float)$p['price'];
-  $ogTitle = $p['name_ar'] . ' — ' . money($__unit0) . ' | El3shry Store';
-  $ogDesc = trim(strip_tags((string)($p['desc_ar'] ?? '')));
-  if ($ogDesc === '') $ogDesc = $p['name_ar'] . ' بسعر ' . money($__unit0) . ' من El3shry Store — الدفع كاش عند الاستلام أو فودافون كاش.';
+  $ogTitle = pname($p) . ' — ' . money($__unit0) . ' | El3shry Store';
+  $ogDesc = trim(strip_tags(pdesc($p)));
+  if ($ogDesc === '') $ogDesc = pname($p) . L(' بسعر ',' from El3shry Store at ') . money($__unit0) . ' من El3shry Store — الدفع كاش عند الاستلام أو فودافون كاش.';
   if (mb_strlen($ogDesc) > 180) $ogDesc = mb_substr($ogDesc, 0, 177) . '…';
   $ogImage = !empty($p['image']) ? base_url() . 'uploads/' . rawurlencode($p['image']) : '';
 }
@@ -62,11 +63,11 @@ require __DIR__ . '/includes/header.php';
 if (!$p) { http_response_code(404); echo '<p class="muted">المنتج ده مش متاح.</p>'; require __DIR__ . '/includes/footer.php'; exit; }
 $mainImg = $gallery ? $gallery[0] : null;
 ?>
-<a class="crumb" href="category.php?slug=<?= esc($p['cat_slug']) ?>">← <?= esc($p['cat_name']) ?></a>
+<a class="crumb" href="category.php?slug=<?= esc($p['cat_slug']) ?>">← <?= esc(is_en() && !empty($p['cat_name_en']) ? $p['cat_name_en'] : $p['cat_name']) ?></a>
 <?php if (!$p['is_active']): ?><div class="preview-note">معاينة إدارية: المنتج ده مخفي عن المتجر لحد ما تحبه.</div><?php endif; ?>
 <div class="product-page">
   <div class="p-img">
-    <img id="pimg" src="<?= esc(product_image($mainImg)) ?>" alt="<?= esc($p['name_ar']) ?>">
+    <img id="pimg" src="<?= esc(product_image($mainImg)) ?>" alt="<?= esc(pname($p)) ?>">
     <?php if (count($gallery) > 1): ?>
     <div class="thumbs">
       <?php foreach ($gallery as $i => $gi): $u = product_image($gi); ?>
@@ -88,17 +89,17 @@ $mainImg = $gallery ? $gallery[0] : null;
     <?php endif; ?>
   </div>
   <div class="p-info">
-    <h1><?= esc($p['name_ar']) ?></h1>
-    <?php if (!empty($p['sku'])): ?><p class="sku">كود المنتج: <?= esc($p['sku']) ?></p><?php endif; ?>
+    <h1><?= esc(pname($p)) ?></h1>
+    <?php if (!empty($p['sku'])): ?><p class="sku"><?= esc(L('كود المنتج','Product code')) ?>: <?= esc($p['sku']) ?></p><?php endif; ?>
     <?php $op = offer_price_of($p); $showOffer = $op !== null && (($_GET['o'] ?? '') === '1');
           $unit = $showOffer ? $op : (float)$p['price']; $struck = old_price_of($p); ?>
     <?php if (!empty($p['is_offer'])): ?><p class="offer-line"><?= $showOffer ? 'سعر العرض' : 'عرض' ?></p><?php endif; ?>
     <p class="price big"><?= money($unit) ?><?php if ($struck && ($showOffer || $op === null)): ?> <span class="old-price"><?= money($struck) ?></span><?php endif; ?></p>
-    <p><?= nl2br(esc($p['desc_ar'])) ?></p>
+    <p><?= nl2br(esc(pdesc($p))) ?></p>
     <?php $__stock = (int)($p['stock'] ?? 1); ?>
     <?php if ($__stock <= 0): ?>
-      <p class="price big" style="margin:6px 0"><span class="badge" style="background:#f4f4f4;color:#6b6b6b;font-size:1rem">خلص</span></p>
-      <p class="muted small">القطعة دي خلصت. شوف باقي المنتجات في نفس القسم أو كلّمنا على واتساب لو عايز قطعة زيها.</p>
+      <p class="price big" style="margin:6px 0"><span class="badge" style="background:#f4f4f4;color:#6b6b6b;font-size:1rem"><?= esc(t('out_of_stock')) ?></span></p>
+      <p class="muted small"><?= esc(L('القطعة دي خلصت. شوف باقي المنتجات في نفس القسم أو كلّمنا على واتساب لو عايز قطعة زيها.','This piece is sold out. Browse the rest of the category or message us on WhatsApp if you want a similar one.')) ?></p>
     <?php else: ?>
     <form method="post" action="cart.php" class="add-form">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -106,16 +107,16 @@ $mainImg = $gallery ? $gallery[0] : null;
       <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
       <input type="hidden" name="price" value="<?= number_format((float)$unit, 2, '.', '') ?>">
       <label>الكمية <input type="number" name="qty" value="1" min="1" max="<?= max(1, $__stock) ?>"></label>
-      <button class="btn primary">أضف للسلة</button>
+      <button class="btn primary"><?= esc(t('add_to_cart')) ?></button>
     </form>
     <?php endif; ?>
 
-    <?php $__purl = base_url() . 'product.php?id=' . (int)$p['id']; $__ptxt = $p['name_ar'] . ' — ' . money($unit) . ' من El3shry Store: ' . $__purl; ?>
+    <?php $__purl = base_url() . 'product.php?id=' . (int)$p['id']; $__ptxt = pname($p) . ' — ' . money($unit) . ' من El3shry Store: ' . $__purl; ?>
     <div class="share-row">
       <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=<?= rawurlencode($__ptxt) ?>">شارك المنتج على واتساب</a>
       <button class="btn ghost" type="button" onclick="var b=this;var t=<?= json_encode($__purl, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;if(navigator.clipboard){navigator.clipboard.writeText(t);}b.innerText='اتنسخ ✓';">انسخ اللينك</button>
     </div>
-    <a class="btn ghost" target="_blank" rel="noopener" href="<?= esc(wa_link('مرحبًا، عايز أستفسر عن: ' . $p['name_ar'])) ?>">اسأل على واتساب</a>
+    <a class="btn ghost" target="_blank" rel="noopener" href="<?= esc(wa_link(L('مرحبًا، عايز أستفسر عن: ','Hello, I would like to ask about: ') . pname($p))) ?>">اسأل على واتساب</a>
     <p class="muted small">الدفع كاش عند الاستلام أو فودافون كاش على <?= esc(setting('vodafone')) ?>.</p>
   </div>
 </div>

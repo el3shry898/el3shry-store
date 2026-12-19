@@ -6,11 +6,12 @@ require_admin();
 $id = (int)($_GET['req'] ?? 0);
 $n = (int)($_GET['n'] ?? 0);
 $isReceipt = isset($_GET['receipt']);
-$st = db()->prepare('SELECT images, receipt FROM return_requests WHERE id=?'); $st->execute([$id]);
+$isPrev = isset($_GET['prev']);
+$st = db()->prepare('SELECT images, receipt, receipt_prev FROM return_requests WHERE id=?'); $st->execute([$id]);
 $row = $st->fetch();
 if (!$row) { http_response_code(404); exit('مش موجود'); }
-if ($isReceipt) {
-  $name = basename((string)($row['receipt'] ?? ''));
+if ($isReceipt || $isPrev) {
+  $name = basename((string)(($isPrev ? ($row['receipt_prev'] ?? '') : ($row['receipt'] ?? ''))));
   if ($name === '') { http_response_code(404); exit('مش موجود'); }
 } else {
   $imgs = json_decode(($row['images'] ?? '[]') ?: '[]', true) ?: [];

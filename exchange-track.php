@@ -46,6 +46,44 @@ if ($req && $_SERVER['REQUEST_METHOD'] === 'POST') {
       $st = db()->prepare('SELECT * FROM return_requests WHERE id=?'); $st->execute([$req['id']]); $req = $st->fetch();
     }
   }
+  if ($act === 'resubmit') {
+    if ($req['status'] !== 'rejected') {
+      $err = 'مينفعش تبعت إيصال تاني في الحالة دي.';
+    } else {
+      $f = $_FILES['receipt'] ?? null;
+      if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        $err = 'اختار صورة الإيصال.';
+      } elseif ($f['error'] !== UPLOAD_ERR_OK) {
+        $err = 'فشل رفع الإيصال، جرّب تاني.';
+      } elseif ($f['size'] > 6 * 1024 * 1024) {
+        $err = 'الإيصال لازم يكون أقل من 6 ميجا.';
+      } else {
+        $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+          $err = 'الإيصال لازم يكون صورة jpg أو png أو webp.';
+        } else {
+          $dir = __DIR__ . '/uploads/returns';
+          if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+          if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
+          $nm = 'rcp_' . bin2hex(random_bytes(8)) . '.' . $ext;
+          if (!@move_uploaded_file($f['tmp_name'], $dir . '/' . $nm)) {
+            $err = 'فشل حفظ الإيصال.';
+          } else {
+            $old = (string)($req['receipt'] ?? '');
+            db()->prepare('UPDATE return_requests SET receipt_prev=?, receipt=?, receipt_at=NOW(), status=?, resubmit_count=resubmit_count+1 WHERE id=?')
+              ->execute([$old, $nm, 'review', $req['id']]);
+            $st = db()->prepare('SELECT id FROM return_events WHERE req_id=? AND status=? ORDER BY id DESC LIMIT 1');
+            $st->execute([$req['id'], 'review']);
+            $eid = $st->fetchColumn();
+            if ($eid) { db()->prepare('UPDATE return_events SET hidden=1 WHERE req_id=? AND status=? AND id<>?')->execute([$req['id'], 'review', $eid]); db()->prepare('UPDATE return_events SET hidden=0 WHERE id=?')->execute([$eid]); }
+            else { db()->prepare('INSERT INTO return_events (req_id, status) VALUES (?,?)')->execute([$req['id'], 'review']); }
+            $ok = 'وصلنا الإيصال الجديد وبنراجعه من تاني.';
+            $st = db()->prepare('SELECT * FROM return_requests WHERE id=?'); $st->execute([$req['id']]); $req = $st->fetch();
+          }
+        }
+      }
+    }
+  }
   if ($act === 'receipt' && $req['status'] !== 'cancelled' && $req['status'] !== 'rejected') {
     $f = $_FILES['receipt'] ?? null;
     if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
@@ -127,7 +165,7 @@ require __DIR__ . '/includes/header.php';
         <tr><th>المبلغ</th><td><span class="muted">هنأكد المبلغ بعد المراجعة.</span></td></tr>
       <?php endif; ?>
     </table>
-    <?php if ($cur === 'rejected' && trim((string)($req['admin_note'] ?? '')) !== ''): ?>
+    <?php if (in_array($cur, ['rejected', 'review'], true) && trim((string)($req['admin_note'] ?? '')) !== '' && ((int)($req['resubmit_count'] ?? 0) > 0 || $cur === 'rejected')): ?>
       <div class="note-box" style="background:#fdf3f3;border-color:#f0c0c0;margin-top:12px">
         <b>سبب الرفض</b>
         <p style="margin:6px 0 0"><?= nl2br(esc($req['admin_note'])) ?></p>
@@ -164,6 +202,26 @@ require __DIR__ . '/includes/header.php';
           <button class="btn primary">ارفع الإيصال</button>
         </form>
       <?php endif; ?>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($cur === 'rejected'): ?>
+    <div class="panel">
+      <h2>ارفع إيصال تاني</h2>
+      <p class="muted small">لو الرفض كان بسبب إن التحويل لسه ماوصلش أو الإيصال مش واضح، ارفع صورة تانية ونراجع الطلب من تاني. المبلغ ونفس رقم فودافون كاش زي ما هما.</p>
+      <div class="pay-num">
+        <span class="muted small" style="display:block">رقم فودافون كاش</span>
+        <b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b>
+        <button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button>
+      </div>
+      <form method="post" enctype="multipart/form-data" style="margin-top:12px">
+        <input type="hidden" name="csrf" value="<?= csrf() ?>">
+        <input type="hidden" name="action" value="resubmit">
+        <input type="hidden" name="code" value="<?= esc($req['req_no']) ?>">
+        <input type="hidden" name="phone" value="<?= esc(norm_phone($req['phone'])) ?>">
+        <label>صورة الإيصال الجديدة<input type="file" name="receipt" accept="image/*" required></label>
+        <button class="btn primary">ارفع إيصال تاني</button>
+      </form>
     </div>
   <?php endif; ?>
 

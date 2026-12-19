@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/lang.php';
 start_session();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
@@ -17,17 +18,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($action === 'qty') cart_set_qty((string)($_POST['key'] ?? ''), (int)($_POST['qty'] ?? 0));
   header('Location: cart.php'); exit;
 }
-$pageTitle = 'السلة';
+$pageTitle = t('cart_title');
 require __DIR__ . '/includes/header.php';
 $cart = cart_items();
 ?>
 <h1 class="page-title">سلة الشراء</h1>
 <?php if (!$cart['items']): ?>
-  <p class="muted">السلة فاضية. <a class="ulink" href="index.php">تسوق دلوقتي</a></p>
+  <p class="muted"><?= esc(t('cart_empty')) ?> <a class="ulink" href="index.php"><?= esc(t('continue')) ?></a></p>
 <?php else: ?>
 <div class="panel">
   <table class="table">
-    <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th><th></th></tr></thead>
+    <thead><tr><th><?= esc(L('المنتج','Product')) ?></th><th><?= esc(t('price')) ?></th><th><?= esc(L('الكمية','Qty')) ?></th><th><?= esc(t('total')) ?></th><th></th></tr></thead>
     <tbody>
     <?php foreach ($cart['items'] as $it): ?>
       <tr>
@@ -57,8 +58,8 @@ $cart = cart_items();
   </table>
   <?php $freeShip = ship_free($cart['total']); $fees = shipping_map(); $thr = free_ship_threshold(); ?>
   <div class="sum">
-    <div class="sum-row"><span>إجمالي المنتجات</span><b><?= money($cart['total']) ?></b></div>
-    <div class="sum-row"><span>الشحن</span><b><?= $freeShip ? 'مجاني' : 'حسب المحافظة' ?></b></div>
+    <div class="sum-row"><span><?= esc(t('subtotal')) ?></span><b><?= money($cart['total']) ?></b></div>
+    <div class="sum-row"><span><?= esc(t('shipping')) ?></span><b><?= $freeShip ? esc(L('مجاني','Free')) : esc(L('حسب المحافظة','By governorate')) ?></b></div>
   </div>
   <?php if ($freeShip): ?>
     <p class="ship-note free">الشحن مجاني — طلبك فوق <?= money($thr) ?>.</p>
@@ -66,8 +67,8 @@ $cart = cart_items();
     <p class="ship-note">الشحن بيتحدد حسب المحافظة في صفحة إتمام الطلب — من <?= money(min($fees)) ?> لـ <?= money(max($fees)) ?>. والشحن مجاني لو إجمالي المنتجات وصل <?= money($thr) ?>.</p>
   <?php endif; ?>
   <div class="cart-total">
-    <span>الإجمالي قبل الشحن: <b><?= money($cart['total']) ?></b></span>
-    <a class="btn primary" href="checkout.php">إتمام الطلب</a>
+    <span><?= esc(t('total')) ?>: <b><?= money($cart['total']) ?></b></span>
+    <a class="btn primary" href="checkout.php"><?= esc(t('checkout')) ?></a>
   </div>
 </div>
 <?php endif; ?>

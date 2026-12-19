@@ -1,6 +1,9 @@
 <?php
 function esc($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
-function money($v): string { return number_format((float)$v, 2) . ' ج.م'; }
+function money($v): string {
+  $en = function_exists('is_en') ? is_en() : false;
+  return number_format((float)$v, 2) . ($en ? ' EGP' : ' ج.م');
+}
 function setting(string $k, string $def = ''): string {
   $row = db()->prepare('SELECT v FROM settings WHERE k=?'); $row->execute([$k]);
   $r = $row->fetch(); return $r ? $r['v'] : $def;
