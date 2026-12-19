@@ -24,6 +24,7 @@ h1,h2,h3{margin:.2em 0 .5em;line-height:1.35}
 .nav::-webkit-scrollbar{height:0}
 .nav a{color:#cfcac0;font-size:.95rem;white-space:nowrap;padding:6px 2px;border-bottom:2px solid transparent}
 .nav a:hover{color:#fff;border-color:var(--accent)}
+.nav a.active{color:#fff;border-color:var(--accent)}
 .cart-btn{background:#fff;color:var(--brand-2);padding:8px 14px;border-radius:999px;font-weight:700;display:flex;gap:8px;align-items:center;white-space:nowrap}
 .cart-btn .count{background:var(--accent);color:#111;border-radius:999px;min-width:22px;text-align:center;font-size:.8rem;padding:1px 6px}
 
@@ -179,3 +180,34 @@ form.inline input[type=number]{width:80px}
 
 /* زر واتساب على خلفية بيضا */
 .p-info .btn.ghost{background:transparent;border:1.5px solid #d9d9d9;color:#0B0B0C}
+
+/* جدول الطلبات يتحول كروت على الموبايل */
+@media (max-width:640px){
+  .table.cards{display:block;width:100%}
+  .table.cards thead{display:none}
+  .table.cards tbody{display:block;width:100%}
+  .table.cards tr{display:block;width:100%;border:1px solid #e9e6df;border-radius:14px;background:#fff;padding:10px 14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .table.cards td{display:block;width:auto;border:0;padding:7px 0;text-align:right;max-width:none!important;overflow-wrap:anywhere;word-break:break-word}
+  .table.cards td+td{border-top:1px dashed #eee}
+  .table.cards td::before{content:attr(data-label);display:block;color:#6f6a5f;font-weight:600;font-size:.8rem;margin-bottom:2px}
+  .table.cards td.cell-actions{padding-top:10px}
+  .table.cards td.cell-actions::before{content:none}
+  .table.cards td.cell-actions .btn{width:100%}
+}
+
+/* الشحن والعروض */
+.sum{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #e7e3da;font-size:.95rem}
+.sum-row b{color:#8A6A12}
+.ship-note{color:#6f6a5f;font-size:.85rem;margin:6px 0}
+.ship-note.free{color:#0f7b4f;font-weight:700}
+.offer-badge{position:absolute;top:8px;inset-inline-start:8px;background:#C9A227;color:#111;font-weight:800;font-size:.75rem;padding:3px 10px;border-radius:999px;z-index:2}
+.card.product{position:relative}
+.offer-line{display:inline-block;background:#fff5d6;border:1px solid #f0d98a;color:#7a5c00;font-weight:700;font-size:.85rem;padding:4px 10px;border-radius:999px;margin:0 0 10px}
+.ship-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
+.ship-grid label{font-size:.9rem}
+.ship-grid input{margin-top:4px}
+.nav a.offer-link{font-weight:600}
+@media (max-width:480px){.ship-grid{grid-template-columns:1fr 1fr}}
+
+.old-price{display:inline-block;margin-inline-start:8px;color:#9a9a9a;text-decoration:line-through;font-weight:400;font-size:.85em}
