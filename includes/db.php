@@ -18,6 +18,9 @@ function db(): PDO {
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'stock'")->fetch()) {
+    $pdo->exec("ALTER TABLE products ADD COLUMN stock INT NOT NULL DEFAULT 1 AFTER is_offer");
+  }
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'is_offer'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN is_offer TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active");
   }
@@ -62,6 +65,20 @@ function db(): PDO {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
   if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'receipt_img'")->fetch()) {
     $pdo->exec("ALTER TABLE orders ADD COLUMN receipt_img VARCHAR(150) NULL");
+  }
+  $pdo->exec("CREATE TABLE IF NOT EXISTS product_reviews (
+    id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, name VARCHAR(120) NOT NULL,
+    email VARCHAR(190) NULL, rating TINYINT NOT NULL DEFAULT 5, comment TEXT,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending', ip VARCHAR(45) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (product_id), INDEX (status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS login_tries (
+    id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, email VARCHAR(190) NOT NULL,
+    ok TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (ip), INDEX (email)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  if (!$pdo->query("SHOW COLUMNS FROM login_tries LIKE 'ok'")->fetch()) {
+    $pdo->exec("ALTER TABLE login_tries ADD COLUMN ok TINYINT(1) NOT NULL DEFAULT 0 AFTER email");
   }
   $pdo->exec("CREATE TABLE IF NOT EXISTS return_requests (
     id INT AUTO_INCREMENT PRIMARY KEY, req_no VARCHAR(20) NOT NULL, order_id INT NULL, code VARCHAR(20) NOT NULL,
