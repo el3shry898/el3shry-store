@@ -27,7 +27,7 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 .admin-side{width:300px}
 .admin-side .brand{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:100%}
 .admin-side .brand img.logo{width:84px;height:50px;flex:none}
-.admin-side .brand .brand-name{display:block;width:100%;text-align:center;font-size:1.3rem;font-weight:700;letter-spacing:1.6px;
+.admin-side .brand .brand-name{display:block;width:100%;text-align:center;font-size:1.35rem;font-weight:700;letter-spacing:2px;
   line-height:1;color:#efe9db;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 @media (max-width:820px){
   .admin-side{width:auto}
@@ -38,7 +38,12 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
   .admin-side .brand{gap:8px}
   .admin-side .brand img.logo{width:72px;height:43px}
   .admin-side .brand::after{width:72px}
-  .admin-side .brand .brand-name{font-size:1.35rem;letter-spacing:1.6px}
+  .admin-side .brand .brand-name{font-size:1.5rem;letter-spacing:2px}
+}
+@media (max-width:360px){
+  .admin-side .brand img.logo{width:64px;height:38px}
+  .admin-side .brand::after{width:64px}
+  .admin-side .brand .brand-name{font-size:1.2rem;letter-spacing:1px}
 }
 </style>
 </head>
