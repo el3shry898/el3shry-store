@@ -23,10 +23,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دخول الإدارة | El3shry Store</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../css/style.css?v=20261219">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="apple-touch-icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/style.css?v=20261219fb">
 </head>
 <body>
 <div class="login-box">
+  <img class="login-mark" src="../img/lockup-black.png" alt="El3shry Store">
   <h1>لوحة تحكم المتجر</h1>
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <form method="post">
