@@ -1,5 +1,7 @@
 <?php
 // الاتصال بقاعدة البيانات + إنشاء الجداول والبيانات الأساسية أول مرة
+date_default_timezone_set('Africa/Cairo');
+
 function db(): PDO {
   static $pdo = null;
   if ($pdo) return $pdo;
@@ -50,6 +52,25 @@ function db(): PDO {
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'sku'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN sku VARCHAR(40) NULL AFTER name_ar");
   }
+  // متابعة الطلب: حالات + تواريخ + صور الشحن + سجل الحالات
+  if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'shipped_at'")->fetch()) {
+    $pdo->exec("ALTER TABLE orders ADD COLUMN shipped_at DATETIME NULL, ADD COLUMN delivered_at DATETIME NULL, ADD COLUMN label_img VARCHAR(150) NULL, ADD COLUMN product_img VARCHAR(150) NULL");
+  }
+  $pdo->exec("CREATE TABLE IF NOT EXISTS order_events (
+    id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, status VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (order_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS return_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY, req_no VARCHAR(20) NOT NULL, order_id INT NULL, code VARCHAR(20) NOT NULL,
+    name VARCHAR(120) NOT NULL, phone VARCHAR(30) NOT NULL, product VARCHAR(160) NOT NULL, reason TEXT,
+    images TEXT, status VARCHAR(20) NOT NULL DEFAULT 'new',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY (req_no), INDEX (order_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS track_tries (
+    id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(45) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (ip)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("UPDATE orders SET status='processing' WHERE status IN ('new','confirmed')");
+  $pdo->exec("UPDATE orders SET status='delivered' WHERE status='done'");
   return $pdo;
 }
 
@@ -88,7 +109,7 @@ function install(PDO $p): void {
 
   $set = $p->prepare('INSERT INTO settings (k,v) VALUES (?,?)');
   $set->execute(['store_name', 'El3shry Store']);
-  $set->execute(['whatsapp', '201016324674']);
+  $set->execute(['whatsapp', '201556864001']);
   $set->execute(['vodafone', '01016324674']);
   $set->execute(['shipping_note', 'الشحن حسب المحافظة ومحسوب في الإجمالي.']);
   $set->execute(['free_ship_threshold', '500']);
