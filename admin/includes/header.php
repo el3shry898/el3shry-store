@@ -24,12 +24,13 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 <link rel="stylesheet" href="../css/style.css?v=20261219z5">
 <script src="../js/app.js" defer></script>
 <style>
-.admin-side .brand{gap:12px}
-.admin-side .brand .brand-name{display:block;font-size:.92rem;font-weight:600;letter-spacing:.6px;line-height:1.15;
+.admin-side .brand{flex-direction:row;flex-wrap:nowrap;align-items:baseline;gap:10px}
+.admin-side .brand img.logo{flex:0 0 auto}
+.admin-side .brand .brand-name{display:block;font-size:1rem;font-weight:600;letter-spacing:.5px;line-height:1;
   color:#efe9db;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
-@media (max-width:820px){
-  .admin-side .brand{flex-direction:column;align-items:flex-start;gap:4px}
-  .admin-side .brand .brand-name{font-size:.85rem;letter-spacing:.5px}
+@media (max-width:480px){
+  .admin-side .brand{gap:8px}
+  .admin-side .brand .brand-name{font-size:.9rem;letter-spacing:.4px}
 }
 </style>
 </head>
