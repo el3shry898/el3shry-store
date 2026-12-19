@@ -6,13 +6,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   $email = strtolower(trim($_POST['email'] ?? ''));
   $pass = $_POST['password'] ?? '';
+  $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
   $st = db()->prepare('SELECT * FROM admins WHERE email=?'); $st->execute([$email]);
   $row = $st->fetch();
   if ($row && password_verify($pass, $row['password_hash'])) {
+    db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,1)')->execute([$ip, $email]);
+    set_setting('last_admin_login', date('Y-m-d H:i:s'));
     session_regenerate_id(true);
     $_SESSION['admin'] = ['id' => (int)$row['id'], 'name' => $row['name'], 'email' => $row['email']];
     header('Location: index.php'); exit;
   }
+  db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,0)')->execute([$ip, $email]);
+  if (random_int(1, 10) === 1) db()->exec('DELETE FROM login_tries WHERE created_at < DATE_SUB(NOW(), INTERVAL 60 DAY)');
+  sleep(1); // تأخير بسيط بعد كل محاولة فاشلة
   $err = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
 }
 ?>
@@ -25,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219fb">
+<link rel="stylesheet" href="../css/style.css?v=20261219gb">
 </head>
 <body>
 <div class="login-box">
