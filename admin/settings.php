@@ -36,7 +36,7 @@ require __DIR__ . '/includes/header.php';
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="store">
     <label>اسم المتجر<input name="store_name" value="<?= esc(setting('store_name')) ?>"></label>
-    <label>رقم واتساب (بكود الدولة)<input name="whatsapp" value="<?= esc(setting('whatsapp')) ?>" placeholder="201016324674"></label>
+    <label>رقم واتساب (بكود الدولة)<input name="whatsapp" value="<?= esc(setting('whatsapp')) ?>" placeholder="201556864001"></label>
     <label>رقم فودافون كاش<input name="vodafone" value="<?= esc(setting('vodafone')) ?>"></label>
     <label>ملاحظة الشحن<input name="shipping_note" value="<?= esc(setting('shipping_note')) ?>"></label>
     <label>الشحن المجاني للطلبات فوق (ج.م)<input type="number" min="0" step="1" name="free_ship_threshold" value="<?= (int)free_ship_threshold() ?>"></label>
