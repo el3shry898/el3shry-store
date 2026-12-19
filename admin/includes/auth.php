@@ -9,4 +9,3 @@ function require_admin(): array {
   if (!$a) { header('Location: login.php'); exit; }
   return $a;
 }
-const ORDER_STATUSES = ['new' => 'جديد', 'confirmed' => 'تم التأكيد', 'shipped' => 'تم الشحن', 'done' => 'تم التسليم', 'canceled' => 'ملغي'];
