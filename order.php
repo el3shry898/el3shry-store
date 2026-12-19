@@ -23,18 +23,26 @@ $waLines[] = 'المحافظة: ' . gov_name($order['governorate']);
 $waLines[] = 'العنوان: ' . $order['address'];
 $isCod = $order['pay_method'] === 'cod';
 $dep = (float)($order['deposit'] ?? 0); $due = (float)($order['due'] ?? 0);
-$waLines[] = 'الدفع: ' . ($isCod ? 'كاش عند الاستلام' : 'فودافون كاش');
 if ($isCod && $dep > 0) {
-  $waLines[] = 'مقدم الشحن (فودافون كاش): ' . money($dep);
-  $waLines[] = 'الباقي عند الاستلام: ' . money($due);
+  $waLines[] = 'الدفع: كاش عند الاستلام';
+  $waLines[] = 'مقدم الشحن على فودافون كاش (' . setting('vodafone') . '): ' . money($dep);
+  $waLines[] = 'الباقي كاش للمندوب عند التسليم: ' . money($due);
+} elseif ($isCod) {
+  $waLines[] = 'الدفع: كاش عند الاستلام — ' . money($due > 0 ? $due : $order['total']) . ' للمندوب، مفيش مقدم';
+} else {
+  $waLines[] = 'الدفع: فودافون كاش — تحويل كامل المبلغ ' . money($order['total']) . ' على ' . setting('vodafone') . ' قبل الشحن';
 }
+$waLines[] = 'متابعة الطلب: ' . track_link($order);
 if (!empty($order['extra'])) $waLines[] = 'تفاصيل زيادة: ' . $order['extra'];
 if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
 ?>
 <div class="panel center">
   <h1>تم استلام طلبك ✅</h1>
-  <p class="muted">رقم الطلب: <b><?= esc($order['code']) ?></b></p>
-  <p>هنتواصل معاك على <?= esc($order['phone']) ?> لتأكيد التفاصيل.</p>
+  <div class="ordercode">رقم الطلب: <b id="ocode"><?= esc($order['code']) ?></b></div>
+  <p class="muted small" style="margin:2px 0 10px">احفظ رقم الطلب ده لمتابعة طلبك.</p>
+  <p><button class="btn sm" type="button" onclick="var t=document.getElementById('ocode').innerText; if(navigator.clipboard){navigator.clipboard.writeText(t);} this.innerText='اتنسخ ✓';">انسخ رقم الطلب</button></p>
+  <p>هنتواصل معاك على واتساب على رقمك <b><?= esc($order['phone']) ?></b> لتأكيد التفاصيل.</p>
+  <p class="muted small">ولو محتاج تكلمنا: واتساب المتجر <b><?= esc(wa_display()) ?></b> · <a class="ulink" href="<?= esc(wa_link('استفسار عن طلب ' . $order['code'])) ?>">كلّمنا على واتساب</a></p>
   <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link(implode("\n", $waLines))) ?>">ابعث الطلب على واتساب</a>
 </div>
 
@@ -59,7 +67,22 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
       <div class="sum-row"><span>الباقي عند الاستلام</span><b><?= money($due) ?></b></div>
     </div>
   <?php endif; ?>
-  <p>الدفع: <b><?= $order['pay_method'] === 'vodafone' ? 'فودافون كاش' : 'كاش عند الاستلام' ?></b></p>
+  <?php if ($order['pay_method'] === 'vodafone'): ?>
+    <div class="note-box" style="background:#fbf3da">
+      <b>الدفع: فودافون كاش — كامل قيمة الطلب</b>
+      <p style="margin:6px 0 0">بتحوّل <b><?= money($order['total']) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b> قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.</p>
+    </div>
+  <?php elseif ($isCod && $dep > 0): ?>
+    <div class="note-box" style="background:#fbf3da">
+      <b>الدفع: كاش عند الاستلام</b>
+      <p style="margin:6px 0 0">مقدم الشحن <b><?= money($dep) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>، والباقي <b><?= money($due) ?></b> كاش للمندوب وقت التسليم.</p>
+    </div>
+  <?php else: ?>
+    <div class="note-box" style="background:#fbf3da">
+      <b>الدفع: كاش عند الاستلام</b>
+      <p style="margin:6px 0 0">مفيش مقدم — بتدفع <b><?= money($due > 0 ? $due : $order['total']) ?></b> كاش للمندوب وقت التسليم.</p>
+    </div>
+  <?php endif; ?>
   <?php if (!empty($order['phone2'])): ?><p>موبايل تاني: <b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
   <?php if (!empty($order['extra'])): ?><div class="note-box"><b>تفاصيل زيادة</b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
   <?php if ($order['pay_method'] === 'vodafone'): ?>
@@ -88,6 +111,12 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
   <?php else: ?>
     <p class="muted">الشحن حسب المحافظة ومحسوب في الإجمالي، والدفع كاش للمندوب.</p>
   <?php endif; ?>
+  <div class="note-box">
+    <b>تابع طلبك</b>
+    <p style="margin:6px 0 10px">من صفحة التتبع هتشوف حالة الطلب لحظة بلحظة، وصور البوليصة والمنتج بعد الشحن. هتحتاج رقم الطلب ورقم الموبايل اللي طلبت بيه.</p>
+    <a class="btn primary" href="<?= esc(track_link($order)) ?>">صفحة تتبع الطلب</a>
+  </div>
   <p class="muted small">احتفظ برقم الطلب <?= esc($order['code']) ?> للمتابعة.</p>
+  <p class="muted small">لو فيه أي مشكلة في المنتج، تقدر تعمل طلب استبدال من <a class="ulink" href="exchange.php">صفحة الاستبدال والاسترجاع</a> خلال 14 يوم من الاستلام.</p>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
