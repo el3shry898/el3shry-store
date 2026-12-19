@@ -12,6 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('whatsapp', preg_replace('/\D/', '', $_POST['whatsapp'] ?? ''));
     set_setting('vodafone', trim($_POST['vodafone'] ?? ''));
     set_setting('shipping_note', trim($_POST['shipping_note'] ?? ''));
+    $thr = (float)($_POST['free_ship_threshold'] ?? 500);
+    if ($thr < 0) $thr = 0;
+    set_setting('free_ship_threshold', (string)$thr);
     $msg = 'تم حفظ الإعدادات.';
   }
   if ($action === 'password') {
@@ -36,6 +39,7 @@ require __DIR__ . '/includes/header.php';
     <label>رقم واتساب (بكود الدولة)<input name="whatsapp" value="<?= esc(setting('whatsapp')) ?>" placeholder="201016324674"></label>
     <label>رقم فودافون كاش<input name="vodafone" value="<?= esc(setting('vodafone')) ?>"></label>
     <label>ملاحظة الشحن<input name="shipping_note" value="<?= esc(setting('shipping_note')) ?>"></label>
+    <label>الشحن المجاني للطلبات فوق (ج.م)<input type="number" min="0" step="1" name="free_ship_threshold" value="<?= (int)free_ship_threshold() ?>"></label>
     <div style="display:flex;align-items:end"><button class="btn primary">حفظ</button></div>
   </form>
 </div>
