@@ -115,6 +115,7 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
     <b>تابع طلبك</b>
     <p style="margin:6px 0 10px">من صفحة التتبع هتشوف حالة الطلب لحظة بلحظة، وصور البوليصة والمنتج بعد الشحن. هتحتاج رقم الطلب ورقم الموبايل اللي طلبت بيه.</p>
     <a class="btn primary" href="<?= esc(track_link($order)) ?>">صفحة تتبع الطلب</a>
+    <p class="muted small" style="margin:10px 0 0">لو حابب تلغي طلبك، تقدر تلغيه من صفحة تتبع الطلب قبل ما نشحنه.</p>
   </div>
   <p class="muted small">احتفظ برقم الطلب <?= esc($order['code']) ?> للمتابعة.</p>
   <p class="muted small">لو فيه أي مشكلة في المنتج، تقدر تعمل طلب استبدال من <a class="ulink" href="exchange.php">صفحة الاستبدال والاسترجاع</a> خلال 14 يوم من الاستلام.</p>
