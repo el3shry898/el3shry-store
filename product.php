@@ -50,13 +50,16 @@ $mainImg = $gallery ? $gallery[0] : null;
   <div class="p-info">
     <h1><?= esc($p['name_ar']) ?></h1>
     <?php if (!empty($p['sku'])): ?><p class="sku">كود المنتج: <?= esc($p['sku']) ?></p><?php endif; ?>
-    <?php if (!empty($p['is_offer'])): ?><p class="offer-line">عرض</p><?php endif; ?>
-    <p class="price big"><?= money($p['price']) ?><?php $op = old_price_of($p); if ($op): ?> <span class="old-price"><?= money($op) ?></span><?php endif; ?></p>
+    <?php $op = offer_price_of($p); $showOffer = $op !== null && (($_GET['o'] ?? '') === '1');
+          $unit = $showOffer ? $op : (float)$p['price']; $struck = old_price_of($p); ?>
+    <?php if (!empty($p['is_offer'])): ?><p class="offer-line"><?= $showOffer ? 'سعر العرض' : 'عرض' ?></p><?php endif; ?>
+    <p class="price big"><?= money($unit) ?><?php if ($struck && ($showOffer || $op === null)): ?> <span class="old-price"><?= money($struck) ?></span><?php endif; ?></p>
     <p><?= nl2br(esc($p['desc_ar'])) ?></p>
     <form method="post" action="cart.php" class="add-form">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
+      <input type="hidden" name="price" value="<?= number_format((float)$unit, 2, '.', '') ?>">
       <label>الكمية <input type="number" name="qty" value="1" min="1" max="20"></label>
       <button class="btn primary">أضف للسلة</button>
     </form>
