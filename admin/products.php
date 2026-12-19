@@ -37,6 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $offerPrice = $offerPrice === '' ? null : (float)$offerPrice;
     if ($offerPrice !== null && $offerPrice <= 0) $offerPrice = null;
     $desc = trim($_POST['desc_ar'] ?? '');
+    $nameEn = trim((string)($_POST['name_en'] ?? ''));
+    $descEn = trim((string)($_POST['desc_en'] ?? ''));
     $activeVal = isset($_POST['is_active']) ? 1 : 0;
     $offerVal = isset($_POST['is_offer']) ? 1 : 0;
     $stockVal = isset($_POST['stock']) && $_POST['stock'] !== '' ? max(0, (int)$_POST['stock']) : 1;
@@ -46,14 +48,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $img = save_upload($_FILES['image'] ?? [], $errors);
     if (!$errors) {
       if ($id) {
-        $sql = 'UPDATE products SET category_id=?,name_ar=?,sku=?,desc_ar=?,price=?,offer_price=?,old_price=?,is_active=?,is_offer=?,stock=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
-        $args = [$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $activeVal, $offerVal, $stockVal];
+        $sql = 'UPDATE products SET category_id=?,name_ar=?,name_en=?,sku=?,desc_ar=?,desc_en=?,price=?,offer_price=?,old_price=?,is_active=?,is_offer=?,stock=?' . ($img ? ',image=?' : '') . ' WHERE id=?';
+        $args = [$catId, $name, $nameEn, $sku, $desc, $descEn, $price, $offerPrice, $oldPrice, $activeVal, $offerVal, $stockVal];
         if ($img) $args[] = $img;
         $args[] = $id;
         db()->prepare($sql)->execute($args);
       } else {
-        db()->prepare('INSERT INTO products (category_id,name_ar,sku,desc_ar,price,offer_price,old_price,image,is_active,is_offer,stock) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-          ->execute([$catId, $name, $sku, $desc, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal, $stockVal]);
+        db()->prepare('INSERT INTO products (category_id,name_ar,name_en,sku,desc_ar,desc_en,price,offer_price,old_price,image,is_active,is_offer,stock) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+          ->execute([$catId, $name, $nameEn, $sku, $desc, $descEn, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal, $stockVal]);
         $id = (int)db()->lastInsertId();
       }
       // صور إضافية للمعرض
@@ -71,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
       header('Location: products.php?saved=1'); exit;
     }
-    $editing = ['id' => $id, 'name_ar' => $name, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'offer_price' => $offerPrice, 'old_price' => $oldPrice, 'desc_ar' => $desc, 'is_active' => $activeVal, 'is_offer' => $offerVal, 'image' => $editing['image'] ?? null];
+    $editing = ['id' => $id, 'name_ar' => $name, 'name_en' => $nameEn, 'sku' => $sku, 'category_id' => $catId, 'price' => $price, 'offer_price' => $offerPrice, 'old_price' => $oldPrice, 'desc_ar' => $desc, 'desc_en' => $descEn, 'is_active' => $activeVal, 'is_offer' => $offerVal, 'image' => $editing['image'] ?? null];
   }
   if ($action === 'toggle') {
     db()->prepare('UPDATE products SET is_active = 1 - is_active WHERE id=?')->execute([(int)$_POST['id']]);
@@ -90,7 +92,7 @@ function one_cat(int $id, array $cats): bool { foreach ($cats as $c) if ((int)$c
 
 require __DIR__ . '/includes/header.php';
 $list = db()->query('SELECT p.*, c.name_ar AS cat_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC')->fetchAll();
-$e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null, 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
+$e = $editing ?: ['id' => 0, 'name_ar' => '', 'name_en' => '', 'desc_en' => '', 'sku' => '', 'offer_price' => null, 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحذف.</div><?php endif; ?>
@@ -104,6 +106,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
     <input type="hidden" name="id" value="<?= (int)$e['id'] ?>">
     <div class="form-grid">
       <label>اسم المنتج<input name="name_ar" value="<?= esc($e['name_ar']) ?>" required></label>
+      <label>اسم المنتج بالإنجليزي (اختياري)<input name="name_en" dir="ltr" value="<?= esc($e['name_en'] ?? '') ?>"><span class="muted small">لو سايبه فاضي، صفحة الإنجليزي بتستخدم الاسم العربي.</span></label>
       <label>كود المنتج<input name="sku" value="<?= esc($e['sku'] ?? '') ?>" placeholder="مثال: 7297"></label>
       <label>القسم
         <select name="category_id">
@@ -118,6 +121,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
       <label>صور إضافية (تقدر تختار أكتر من صورة مرة واحدة)<input type="file" name="images[]" accept=".jpg,.jpeg,.png,.webp" multiple></label>
     </div>
     <label>الوصف<textarea name="desc_ar" rows="3"><?= esc($e['desc_ar']) ?></textarea></label>
+    <label>الوصف بالإنجليزي (اختياري)<textarea name="desc_en" rows="3" dir="ltr"><?= esc($e['desc_en'] ?? '') ?></textarea></label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_active" style="width:auto" <?= $e['is_active'] ? 'checked' : '' ?>> ظاهر في المتجر</label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_offer" style="width:auto" <?= !empty($e['is_offer']) ? 'checked' : '' ?>> عليه عرض (بيتضاف لقسم العروض والشحن يبقى مجاني لو الطلب كله عروض)</label>
     <?php if (!empty($e['image'])): ?><p class="muted small">الصورة الحالية: <?= esc($e['image']) ?></p><?php endif; ?>
@@ -155,7 +159,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'sku' => '', 'offer_price' => null
     <?php foreach ($list as $p): ?>
       <tr>
         <td style="width:64px"><img src="../<?= esc(product_image($p['image'])) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px"></td>
-        <td><?= esc($p['name_ar']) ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
+        <td><?= esc($p['name_ar']) ?><?php if (!empty($p['name_en'])): ?><br><span class="muted small" dir="ltr"><?= esc($p['name_en']) ?></span><?php endif; ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
         <td><?= esc($p['cat_name']) ?></td>
         <td><?= money($p['price']) ?></td>
         <td><?php $sk = (int)($p['stock'] ?? 1); ?><?php if ($sk > 0): ?><b><?= $sk ?></b><?php else: ?><span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?></td>

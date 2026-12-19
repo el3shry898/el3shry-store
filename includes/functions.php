@@ -33,7 +33,18 @@ function old_price_of(array $p): ?float {
   $o = isset($p['old_price']) ? (float)$p['old_price'] : 0;
   return ($o > (float)$p['price']) ? $o : null;
 }
-function gov_name(string $key): string { foreach (GOVS as $g) if ($g[0] === $key) return $g[1]; return $key; }
+const GOVS_EN = [
+  'cairo'=>'Cairo','giza'=>'Giza','alexandria'=>'Alexandria','dakahlia'=>'Dakahlia','sharqia'=>'Sharqia',
+  'gharbia'=>'Gharbia','qalyubia'=>'Qalyubia','menoufia'=>'Menoufia','beheira'=>'Beheira','kafr_el_sheikh'=>'Kafr El Sheikh',
+  'damietta'=>'Damietta','port_said'=>'Port Said','ismailia'=>'Ismailia','suez'=>'Suez','fayoum'=>'Fayoum',
+  'beni_suef'=>'Beni Suef','minya'=>'Minya','assiut'=>'Assiut','sohag'=>'Sohag','qena'=>'Qena','luxor'=>'Luxor',
+  'aswan'=>'Aswan','red_sea'=>'Red Sea','new_valley'=>'New Valley','matrouh'=>'Matrouh',
+  'north_sinai'=>'North Sinai','south_sinai'=>'South Sinai',
+];
+function gov_name(string $key): string {
+  if (function_exists('is_en') && is_en() && isset(GOVS_EN[$key])) return GOVS_EN[$key];
+  foreach (GOVS as $g) if ($g[0] === $key) return $g[1]; return $key;
+}
 
 function start_session(): void {
   if (session_status() === PHP_SESSION_ACTIVE) return;

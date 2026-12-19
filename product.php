@@ -31,12 +31,12 @@ if ($p && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['review_submit']
   $rip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
   $recent = db()->prepare('SELECT COUNT(*) c FROM product_reviews WHERE ip=? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)');
   $recent->execute([$rip]); $rc = (int)$recent->fetch()['c'];
-  if ($honey !== '') { $rvErrors[] = 'مش عارفين نسجل التقييم، جرّب تاني.'; }
-  if ($rc >= 3) $rvErrors[] = 'وصلنا منك تقييمات كتير في وقت قصير. استنى شوية وجرب تاني.';
-  if (mb_strlen($rname) < 2) $rvErrors[] = 'اكتب اسمك.';
-  if ($rrating < 1 || $rrating > 5) $rvErrors[] = 'اختار عدد النجوم من 1 لـ 5.';
-  if (mb_strlen($rcomment) < 5) $rvErrors[] = 'اكتب تقييمك في سطرين.';
-  if ($remail !== '' && !filter_var($remail, FILTER_VALIDATE_EMAIL)) $rvErrors[] = 'الإيميل مش صح.';
+  if ($honey !== '') { $rvErrors[] = L('مش عارفين نسجل التقييم، جرّب تاني.', 'We could not save the review, try again.'); }
+  if ($rc >= 3) $rvErrors[] = L('وصلنا منك تقييمات كتير في وقت قصير. استنى شوية وجرب تاني.', 'Too many reviews from you in a short time. Wait a bit and try again.');
+  if (mb_strlen($rname) < 2) $rvErrors[] = L('اكتب اسمك.', 'Write your name.');
+  if ($rrating < 1 || $rrating > 5) $rvErrors[] = L('اختار عدد النجوم من 1 لـ 5.', 'Choose a star rating from 1 to 5.');
+  if (mb_strlen($rcomment) < 5) $rvErrors[] = L('اكتب تقييمك في سطرين.', 'Write your review in a line or two.');
+  if ($remail !== '' && !filter_var($remail, FILTER_VALIDATE_EMAIL)) $rvErrors[] = L('الإيميل مش صح.', 'The email is not valid.');
   if (!$rvErrors) {
     db()->prepare('INSERT INTO product_reviews (product_id,name,email,rating,comment,ip) VALUES (?,?,?,?,?,?)')
       ->execute([(int)$p['id'], $rname, $remail !== '' ? $remail : null, $rrating, $rcomment, $rip]);
@@ -55,23 +55,23 @@ if ($p) {
   $__unit0 = ($__op0 !== null && (($_GET['o'] ?? '') === '1')) ? $__op0 : (float)$p['price'];
   $ogTitle = pname($p) . ' — ' . money($__unit0) . ' | El3shry Store';
   $ogDesc = trim(strip_tags(pdesc($p)));
-  if ($ogDesc === '') $ogDesc = pname($p) . L(' بسعر ',' from El3shry Store at ') . money($__unit0) . ' من El3shry Store — الدفع كاش عند الاستلام أو فودافون كاش.';
+  if ($ogDesc === '') $ogDesc = pname($p) . L(' بسعر ',' from El3shry Store at ') . money($__unit0) . L(' من El3shry Store — الدفع كاش عند الاستلام أو فودافون كاش.', ' at El3shry Store — cash on delivery or Vodafone Cash.');
   if (mb_strlen($ogDesc) > 180) $ogDesc = mb_substr($ogDesc, 0, 177) . '…';
   $ogImage = !empty($p['image']) ? base_url() . 'uploads/' . rawurlencode($p['image']) : '';
 }
 require __DIR__ . '/includes/header.php';
-if (!$p) { http_response_code(404); echo '<p class="muted">المنتج ده مش متاح.</p>'; require __DIR__ . '/includes/footer.php'; exit; }
+if (!$p) { http_response_code(404); echo '<p class="muted">' . esc(L('المنتج ده مش متاح.', 'This product is not available.')) . '</p>'; require __DIR__ . '/includes/footer.php'; exit; }
 $mainImg = $gallery ? $gallery[0] : null;
 ?>
 <a class="crumb" href="category.php?slug=<?= esc($p['cat_slug']) ?>">← <?= esc(is_en() && !empty($p['cat_name_en']) ? $p['cat_name_en'] : $p['cat_name']) ?></a>
-<?php if (!$p['is_active']): ?><div class="preview-note">معاينة إدارية: المنتج ده مخفي عن المتجر لحد ما تحبه.</div><?php endif; ?>
+<?php if (!$p['is_active']): ?><div class="preview-note"><?= esc(L('معاينة إدارية: المنتج ده مخفي عن المتجر لحد ما تحبه.', 'Admin preview: this product is hidden from the store until you publish it.')) ?></div><?php endif; ?>
 <div class="product-page">
   <div class="p-img">
     <img id="pimg" src="<?= esc(product_image($mainImg)) ?>" alt="<?= esc(pname($p)) ?>">
     <?php if (count($gallery) > 1): ?>
     <div class="thumbs">
       <?php foreach ($gallery as $i => $gi): $u = product_image($gi); ?>
-        <button type="button" class="thumb<?= $i === 0 ? ' on' : '' ?>" data-src="<?= esc($u) ?>" aria-label="صورة <?= $i + 1 ?>"><img src="<?= esc($u) ?>" alt=""></button>
+        <button type="button" class="thumb<?= $i === 0 ? ' on' : '' ?>" data-src="<?= esc($u) ?>" aria-label="<?= esc(L('صورة', 'Image')) ?> <?= $i + 1 ?>"><img src="<?= esc($u) ?>" alt=""></button>
       <?php endforeach; ?>
     </div>
     <script>
@@ -93,7 +93,7 @@ $mainImg = $gallery ? $gallery[0] : null;
     <?php if (!empty($p['sku'])): ?><p class="sku"><?= esc(L('كود المنتج','Product code')) ?>: <?= esc($p['sku']) ?></p><?php endif; ?>
     <?php $op = offer_price_of($p); $showOffer = $op !== null && (($_GET['o'] ?? '') === '1');
           $unit = $showOffer ? $op : (float)$p['price']; $struck = old_price_of($p); ?>
-    <?php if (!empty($p['is_offer'])): ?><p class="offer-line"><?= $showOffer ? 'سعر العرض' : 'عرض' ?></p><?php endif; ?>
+    <?php if (!empty($p['is_offer'])): ?><p class="offer-line"><?= esc($showOffer ? L('سعر العرض', 'Offer price') : L('عرض', 'Offer')) ?></p><?php endif; ?>
     <p class="price big"><?= money($unit) ?><?php if ($struck && ($showOffer || $op === null)): ?> <span class="old-price"><?= money($struck) ?></span><?php endif; ?></p>
     <p><?= nl2br(esc(pdesc($p))) ?></p>
     <?php $__stock = (int)($p['stock'] ?? 1); ?>
@@ -106,24 +106,24 @@ $mainImg = $gallery ? $gallery[0] : null;
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
       <input type="hidden" name="price" value="<?= number_format((float)$unit, 2, '.', '') ?>">
-      <label>الكمية <input type="number" name="qty" value="1" min="1" max="<?= max(1, $__stock) ?>"></label>
+      <label><?= esc(L('الكمية', 'Quantity')) ?> <input type="number" name="qty" value="1" min="1" max="<?= max(1, $__stock) ?>"></label>
       <button class="btn primary"><?= esc(t('add_to_cart')) ?></button>
     </form>
     <?php endif; ?>
 
-    <?php $__purl = base_url() . 'product.php?id=' . (int)$p['id']; $__ptxt = pname($p) . ' — ' . money($unit) . ' من El3shry Store: ' . $__purl; ?>
+    <?php $__purl = base_url() . 'product.php?id=' . (int)$p['id']; $__ptxt = pname($p) . ' — ' . money($unit) . L(' من El3shry Store: ', ' from El3shry Store: ') . $__purl; ?>
     <div class="share-row">
-      <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=<?= rawurlencode($__ptxt) ?>">شارك المنتج على واتساب</a>
-      <button class="btn ghost" type="button" onclick="var b=this;var t=<?= json_encode($__purl, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;if(navigator.clipboard){navigator.clipboard.writeText(t);}b.innerText='اتنسخ ✓';">انسخ اللينك</button>
+      <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=<?= rawurlencode($__ptxt) ?>"><?= esc(L('شارك المنتج على واتساب', 'Share the product on WhatsApp')) ?></a>
+      <button class="btn ghost" type="button" onclick="var b=this;var t=<?= esc(json_encode($__purl, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)) ?>;if(navigator.clipboard){navigator.clipboard.writeText(t);}b.innerText=<?= esc(json_encode(L('اتنسخ ✓', 'Copied ✓'))) ?>;"><?= esc(L('انسخ اللينك', 'Copy the link')) ?></button>
     </div>
-    <a class="btn ghost" target="_blank" rel="noopener" href="<?= esc(wa_link(L('مرحبًا، عايز أستفسر عن: ','Hello, I would like to ask about: ') . pname($p))) ?>">اسأل على واتساب</a>
-    <p class="muted small">الدفع كاش عند الاستلام أو فودافون كاش على <?= esc(setting('vodafone')) ?>.</p>
+    <a class="btn ghost" target="_blank" rel="noopener" href="<?= esc(wa_link(L('مرحبًا، عايز أستفسر عن: ','Hello, I would like to ask about: ') . pname($p))) ?>"><?= esc(L('اسأل على واتساب', 'Ask on WhatsApp')) ?></a>
+    <p class="muted small"><?= esc(L('الدفع كاش عند الاستلام أو فودافون كاش على ', 'Cash on delivery, or Vodafone Cash to ')) ?><?= esc(setting('vodafone')) ?>.</p>
   </div>
 </div>
 
 <div class="panel" id="reviews">
-  <h2>تقييمات العملاء<?php if ($rvCount): ?> <span class="muted small">(<?= $rvCount ?> تقييم · متوسط <?= number_format($rvAvg, 1) ?> من 5)</span><?php endif; ?></h2>
-  <?php if ($rvDone): ?><div class="note-box" style="background:#eef7f0"><b>شكرًا! تقييمك وصلنا وهينشر بعد المراجعة.</b></div><?php endif; ?>
+  <h2><?= esc(L('تقييمات العملاء', 'Customer reviews')) ?><?php if ($rvCount): ?> <span class="muted small">(<?= $rvCount ?> <?= esc(L('تقييم', 'reviews')) ?> · <?= esc(L('متوسط', 'average')) ?> <?= number_format($rvAvg, 1) ?> <?= esc(L('من 5', 'of 5')) ?>)</span><?php endif; ?></h2>
+  <?php if ($rvDone): ?><div class="note-box" style="background:#eef7f0"><b><?= esc(L('شكرًا! تقييمك وصلنا وهينشر بعد المراجعة.', 'Thank you. We received your review and it will publish after we check it.')) ?></b></div><?php endif; ?>
   <?php if ($rvErrors): ?><div class="alert"><?php foreach ($rvErrors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div><?php endif; ?>
   <?php if ($reviews): ?>
     <div class="rev-list">
@@ -136,28 +136,28 @@ $mainImg = $gallery ? $gallery[0] : null;
       <?php endforeach; ?>
     </div>
   <?php else: ?>
-    <p class="muted small">لسه مفيش تقييمات على المنتج ده. كن أول واحد يقيّمه.</p>
+    <p class="muted small"><?= esc(L('لسه مفيش تقييمات على المنتج ده. كن أول واحد يقيّمه.', 'No reviews on this product yet. Be the first to review it.')) ?></p>
   <?php endif; ?>
 
-  <h3 style="margin-top:16px">اكتب تقييمك</h3>
+  <h3 style="margin-top:16px"><?= esc(L('اكتب تقييمك', 'Write your review')) ?></h3>
   <form method="post" action="product.php?id=<?= (int)$p['id'] ?>#reviews" class="review-form">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="review_submit" value="1">
-    <div style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0" aria-hidden="true"><label>موقعك<input name="r_website" tabindex="-1" autocomplete="off"></label></div>
-    <label>اسمك<input name="r_name" required maxlength="80"></label>
-    <label>إيميلك (اختياري — مش بينشر)<input name="r_email" type="email" maxlength="120"></label>
-    <label>تقييمك
+    <div style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0" aria-hidden="true"><label><?= esc(L('موقعك', 'Your website')) ?><input name="r_website" tabindex="-1" autocomplete="off"></label></div>
+    <label><?= esc(L('اسمك', 'Your name')) ?><input name="r_name" required maxlength="80"></label>
+    <label><?= esc(L('إيميلك (اختياري — مش بينشر)', 'Your email (optional, not published)')) ?><input name="r_email" type="email" maxlength="120"></label>
+    <label><?= esc(L('تقييمك', 'Your rating')) ?>
       <select name="r_rating" required>
-        <option value="5">★★★★★ ممتاز</option>
-        <option value="4">★★★★ جيد جدًا</option>
-        <option value="3">★★★ مقبول</option>
-        <option value="2">★★ ضعيف</option>
-        <option value="1">★ سيء</option>
+        <option value="5">★★★★★ <?= esc(L('ممتاز', 'Excellent')) ?></option>
+        <option value="4">★★★★ <?= esc(L('جيد جدًا', 'Very good')) ?></option>
+        <option value="3">★★★ <?= esc(L('مقبول', 'Fair')) ?></option>
+        <option value="2">★★ <?= esc(L('ضعيف', 'Poor')) ?></option>
+        <option value="1">★ <?= esc(L('سيء', 'Bad')) ?></option>
       </select>
     </label>
-    <label>تعليقك<textarea name="r_comment" rows="3" required maxlength="1000"></textarea></label>
-    <button class="btn primary">ابعت التقييم</button>
-    <p class="muted small">التقييم بيظهر على الموقع بعد ما نراجعه.</p>
+    <label><?= esc(L('تعليقك', 'Your comment')) ?><textarea name="r_comment" rows="3" required maxlength="1000"></textarea></label>
+    <button class="btn primary"><?= esc(L('ابعت التقييم', 'Send the review')) ?></button>
+    <p class="muted small"><?= esc(L('التقييم بيظهر على الموقع بعد ما نراجعه.', 'Reviews appear on the site after we check them.')) ?></p>
   </form>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -14,7 +14,7 @@ $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 <?php
 $__site = setting('store_name', 'El3shry Store');
 $__ogTitle = isset($ogTitle) && $ogTitle !== '' ? $ogTitle : ($pageTitle . ' | ' . $__site);
-$__ogDesc = isset($ogDesc) && $ogDesc !== '' ? $ogDesc : 'ساعات، إكسسوارات، ذهب، محافظ ورفايف — الدفع كاش عند الاستلام أو فودافون كاش، وشحن لكل محافظات مصر.';
+$__ogDesc = isset($ogDesc) && $ogDesc !== '' ? $ogDesc : L('ساعات، إكسسوارات، ذهب، محافظ ورفايف — الدفع كاش عند الاستلام أو فودافون كاش، وشحن لكل محافظات مصر.', 'Watches, accessories, gold, wallets and bags — cash on delivery or Vodafone Cash, shipping across Egypt.');
 $__ogImg = isset($ogImage) && $ogImage !== '' ? $ogImage : (base_url() . 'img/mark-gold.png');
 $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), '/');
 ?>
@@ -22,7 +22,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <meta name="description" content="<?= esc($__ogDesc) ?>">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="<?= esc($__site) ?>">
-<meta property="og:locale" content="ar_EG">
+<meta property="og:locale" content="<?= is_en() ? 'en_US' : 'ar_EG' ?>">
 <meta property="og:title" content="<?= esc($__ogTitle) ?>">
 <meta property="og:description" content="<?= esc($__ogDesc) ?>">
 <meta property="og:image" content="<?= esc($__ogImg) ?>">
@@ -36,7 +36,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style2.css?v=20261219a1">
+<link rel="stylesheet" href="css/style3.css?v=20261219b2">
 </head>
 <body class="lang-<?= current_lang() ?>">
 <header class="site-header">
@@ -52,7 +52,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
       <a class="ex-link <?= in_array($self, ['exchange.php', 'exchange-track.php'], true) ? 'active' : '' ?>" href="exchange.php"><?= esc(t('nav_exchange')) ?></a>
     </nav>
     <a class="track-btn" href="track.php" aria-label="<?= esc(t('nav_track')) ?>" title="<?= esc(t('nav_track')) ?>"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="track-lbl"><?= esc(t('nav_track')) ?></span></a>
-    <a class="lang-btn" href="lang.php?set=<?= is_en() ? 'ar' : 'en' ?>&back=<?= rawurlencode(basename($_SERVER['SCRIPT_NAME'] ?? 'index.php') . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')) ?>" title="<?= is_en() ? 'العربية' : 'English' ?>"><?= is_en() ? 'AR' : 'EN' ?></a>
+    <a class="lang-btn" href="lang-switch.php?set=<?= is_en() ? 'ar' : 'en' ?>&back=<?= rawurlencode(basename($_SERVER['SCRIPT_NAME'] ?? 'index.php') . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')) ?>" title="<?= is_en() ? 'العربية' : 'English' ?>"><?= is_en() ? 'AR' : 'EN' ?></a>
     <a class="cart-btn" href="cart.php"><?= esc(t('nav_cart')) ?> <span class="count"><?= cart_count() ?></span></a>
   </div>
 </header>

@@ -9,20 +9,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
   if ($action === 'add') {
     $name = trim($_POST['name_ar'] ?? '');
+    $nameEn = trim((string)($_POST['name_en'] ?? ''));
     $slug = strtolower(trim($_POST['slug'] ?? ''));
     $slug = preg_replace('/[^a-z0-9\-]/', '', $slug);
     if (mb_strlen($name) < 2) $errors[] = 'اكتب اسم القسم.';
     if (!$slug) $errors[] = 'اكتب رابط القسم بالإنجليزي (مثال: accessories).';
     if (!$errors) {
-      db()->prepare('INSERT INTO categories (slug,name_ar,sort) VALUES (?,?,?)')
-        ->execute([$slug, $name, (int)($_POST['sort'] ?? 0)]);
+      db()->prepare('INSERT INTO categories (slug,name_ar,name_en,sort) VALUES (?,?,?,?)')
+        ->execute([$slug, $name, $nameEn, (int)($_POST['sort'] ?? 0)]);
       header('Location: categories.php'); exit;
     }
   }
   if ($action === 'rename') {
     $id = (int)$_POST['id'];
     $name = trim($_POST['name_ar'] ?? '');
-    if (mb_strlen($name) >= 2) db()->prepare('UPDATE categories SET name_ar=?, sort=? WHERE id=?')->execute([$name, (int)$_POST['sort'], $id]);
+    $nameEn = trim((string)($_POST['name_en'] ?? ''));
+    if (mb_strlen($name) >= 2) db()->prepare('UPDATE categories SET name_ar=?, name_en=?, sort=? WHERE id=?')->execute([$name, $nameEn, (int)$_POST['sort'], $id]);
     header('Location: categories.php'); exit;
   }
   if ($action === 'toggle') {
@@ -40,6 +42,7 @@ $cats = db()->query('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.catego
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="add">
     <label>اسم القسم<input name="name_ar" placeholder="مثال: سماعات" required></label>
+    <label>اسم القسم بالإنجليزي (اختياري)<input name="name_en" dir="ltr" placeholder="Headphones"></label>
     <label>الرابط بالإنجليزي<input name="slug" placeholder="headphones" required></label>
     <label>الترتيب<input type="number" name="sort" value="10"></label>
     <div style="display:flex;align-items:end"><button class="btn primary">إضافة</button></div>
@@ -58,6 +61,7 @@ $cats = db()->query('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.catego
             <input type="hidden" name="action" value="rename">
             <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
             <input name="name_ar" value="<?= esc($c['name_ar']) ?>" style="width:140px">
+            <input name="name_en" dir="ltr" value="<?= esc($c['name_en'] ?? '') ?>" style="width:120px" placeholder="English">
             <input type="number" name="sort" value="<?= (int)$c['sort'] ?>" style="width:70px">
             <button class="btn sm">حفظ</button>
           </form>

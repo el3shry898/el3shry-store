@@ -1,130 +1,131 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/lang.php';
 start_session();
 $id = (int)($_GET['id'] ?? 0);
 $token = trim($_GET['t'] ?? '');
 $st = db()->prepare('SELECT * FROM orders WHERE id=? AND token=?'); $st->execute([$id, $token]);
 $order = $st->fetch();
-$pageTitle = 'تأكيد الطلب';
+$pageTitle = L('تأكيد الطلب', 'Order confirmed');
 require __DIR__ . '/includes/header.php';
-if (!$order) { http_response_code(404); echo '<p class="muted">الطلب ده مش موجود.</p>'; require __DIR__ . '/includes/footer.php'; exit; }
-$items = db()->prepare('SELECT * FROM order_items WHERE order_id=?'); $items->execute([$order['id']]); $items = $items->fetchAll();
+if (!$order) { http_response_code(404); echo '<p class="muted">' . esc(L('الطلب ده مش موجود.', 'This order was not found.')) . '</p>'; require __DIR__ . '/includes/footer.php'; exit; }
+$items = db()->prepare('SELECT oi.*, p.name_en AS name_en FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=?'); $items->execute([$order['id']]); $items = $items->fetchAll();
 $waLines = [];
-$waLines[] = 'طلب جديد رقم ' . $order['code'];
-foreach ($items as $it) $waLines[] = '- ' . $it['name'] . ' × ' . $it['qty'] . ' = ' . money($it['price'] * $it['qty']);
-$waLines[] = 'المنتجات: ' . money($order['total'] - (float)$order['shipping']);
-$waLines[] = 'الشحن: ' . ((float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني');
-$waLines[] = 'الإجمالي: ' . money($order['total']);
-$waLines[] = 'الاسم: ' . $order['name'];
-$waLines[] = 'الموبايل: ' . $order['phone'];
-if (!empty($order['phone2'])) $waLines[] = 'موبايل تاني: ' . $order['phone2'];
-$waLines[] = 'المحافظة: ' . gov_name($order['governorate']);
-$waLines[] = 'العنوان: ' . $order['address'];
+$waLines[] = L('طلب جديد رقم ', 'New order no. ') . $order['code'];
+foreach ($items as $it) $waLines[] = '- ' . item_name($it) . ' × ' . $it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+$waLines[] = L('المنتجات: ', 'Products: ') . money($order['total'] - (float)$order['shipping']);
+$waLines[] = L('الشحن: ', 'Shipping: ') . ((float)$order['shipping'] > 0 ? money($order['shipping']) : L('مجاني', 'Free'));
+$waLines[] = L('الإجمالي: ', 'Total: ') . money($order['total']);
+$waLines[] = L('الاسم: ', 'Name: ') . $order['name'];
+$waLines[] = L('الموبايل: ', 'Phone: ') . $order['phone'];
+if (!empty($order['phone2'])) $waLines[] = L('موبايل تاني: ', 'Second phone: ') . $order['phone2'];
+$waLines[] = L('المحافظة: ', 'Governorate: ') . gov_name($order['governorate']);
+$waLines[] = L('العنوان: ', 'Address: ') . $order['address'];
 $isCod = $order['pay_method'] === 'cod';
 $dep = (float)($order['deposit'] ?? 0); $due = (float)($order['due'] ?? 0);
 if ($isCod && $dep > 0) {
-  $waLines[] = 'الدفع: كاش عند الاستلام';
-  $waLines[] = 'مقدم الشحن على فودافون كاش (' . setting('vodafone') . '): ' . money($dep);
-  $waLines[] = 'الباقي كاش للمندوب عند التسليم: ' . money($due);
+  $waLines[] = L('الدفع: كاش عند الاستلام', 'Payment: cash on delivery');
+  $waLines[] = L('مقدم الشحن على فودافون كاش (', 'Shipping deposit by Vodafone Cash (') . setting('vodafone') . '): ' . money($dep);
+  $waLines[] = L('الباقي كاش للمندوب عند التسليم: ', 'Remainder in cash to the courier on delivery: ') . money($due);
 } elseif ($isCod) {
-  $waLines[] = 'الدفع: كاش عند الاستلام — ' . money($due > 0 ? $due : $order['total']) . ' للمندوب، مفيش مقدم';
+  $waLines[] = L('الدفع: كاش عند الاستلام — ', 'Payment: cash on delivery — ') . money($due > 0 ? $due : $order['total']) . L(' للمندوب، مفيش مقدم', ' to the courier, no deposit');
 } else {
-  $waLines[] = 'الدفع: فودافون كاش — تحويل كامل المبلغ ' . money($order['total']) . ' على ' . setting('vodafone') . ' قبل الشحن';
+  $waLines[] = L('الدفع: فودافون كاش — تحويل كامل المبلغ ', 'Payment: Vodafone Cash — transfer the full amount ') . money($order['total']) . L(' على ', ' to ') . setting('vodafone') . L(' قبل الشحن', ' before shipping');
 }
-$waLines[] = 'متابعة الطلب: ' . track_link($order);
-if (!empty($order['extra'])) $waLines[] = 'تفاصيل زيادة: ' . $order['extra'];
-if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
+$waLines[] = L('متابعة الطلب: ', 'Track your order: ') . track_link($order);
+if (!empty($order['extra'])) $waLines[] = L('تفاصيل زيادة: ', 'Extra details: ') . $order['extra'];
+if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $order['note'];
 ?>
 <div class="panel center">
-  <h1>تم استلام طلبك ✅</h1>
-  <div class="ordercode">رقم الطلب: <b id="ocode"><?= esc($order['code']) ?></b></div>
-  <p class="muted small" style="margin:2px 0 10px">احفظ رقم الطلب ده لمتابعة طلبك.</p>
-  <p><button class="btn sm" type="button" onclick="var t=document.getElementById('ocode').innerText; if(navigator.clipboard){navigator.clipboard.writeText(t);} this.innerText='اتنسخ ✓';">انسخ رقم الطلب</button></p>
-  <p>هنتواصل معاك على واتساب على رقمك <b><?= esc($order['phone']) ?></b> لتأكيد التفاصيل.</p>
-  <p class="muted small">ولو محتاج تكلمنا: واتساب المتجر <b><?= esc(wa_display()) ?></b> · <a class="ulink" href="<?= esc(wa_link('استفسار عن طلب ' . $order['code'])) ?>">كلّمنا على واتساب</a></p>
-  <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link(implode("\n", $waLines))) ?>">ابعث الطلب على واتساب</a>
-  <p style="margin:14px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>">استبدال قطعة من الطلب</a> <span class="muted small">متاح خلال 14 يوم من الاستلام.</span></p>
+  <h1><?= esc(L('تم استلام طلبك ✅', 'We received your order ✅')) ?></h1>
+  <div class="ordercode"><?= esc(L('رقم الطلب: ', 'Order number: ')) ?><b id="ocode"><?= esc($order['code']) ?></b></div>
+  <p class="muted small" style="margin:2px 0 10px"><?= esc(L('احفظ رقم الطلب ده لمتابعة طلبك.', 'Keep this order number to track your order.')) ?></p>
+  <p><button class="btn sm" type="button" onclick="var t=document.getElementById('ocode').innerText; if(navigator.clipboard){navigator.clipboard.writeText(t);} this.innerText=<?= esc(json_encode(L('اتنسخ ✓', 'Copied ✓'))) ?>;"><?= esc(L('انسخ رقم الطلب', 'Copy the order number')) ?></button></p>
+  <p><?= esc(L('هنتواصل معاك على واتساب على رقمك ', 'We will contact you on WhatsApp on ')) ?><b><?= esc($order['phone']) ?></b><?= esc(L(' لتأكيد التفاصيل.', ' to confirm the details.')) ?></p>
+  <p class="muted small"><?= esc(L('ولو محتاج تكلمنا: واتساب المتجر ', 'Need to reach us? Store WhatsApp ')) ?><b><?= esc(wa_display()) ?></b> · <a class="ulink" href="<?= esc(wa_link(L('استفسار عن طلب ', 'Question about order ') . $order['code'])) ?>"><?= esc(L('كلّمنا على واتساب', 'Message us on WhatsApp')) ?></a></p>
+  <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link(implode("\n", $waLines))) ?>"><?= esc(L('ابعث الطلب على واتساب', 'Send the order on WhatsApp')) ?></a>
+  <p style="margin:14px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>"><?= esc(L('استبدال قطعة من الطلب', 'Exchange an item from this order')) ?></a> <span class="muted small"><?= esc(L('متاح خلال 14 يوم من الاستلام.', 'Available within 14 days of delivery.')) ?></span></p>
 </div>
 
 <div class="panel">
-  <h2>تفاصيل الطلب</h2>
+  <h2><?= esc(L('تفاصيل الطلب', 'Order details')) ?></h2>
   <table class="table">
-    <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr></thead>
+    <thead><tr><th><?= esc(L('المنتج', 'Product')) ?></th><th><?= esc(L('الكمية', 'Qty')) ?></th><th><?= esc(L('السعر', 'Price')) ?></th></tr></thead>
     <tbody>
       <?php foreach ($items as $it): ?>
-        <tr><td><?= esc($it['name']) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+        <tr><td><?= esc(item_name($it)) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
       <?php endforeach; ?>
     </tbody>
   </table>
   <div class="sum">
-    <div class="sum-row"><span>المنتجات</span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
-    <div class="sum-row"><span>الشحن</span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني' ?></b></div>
-    <div class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></div>
+    <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
+    <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?></span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني', 'Free')) ?></b></div>
+    <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b><?= money($order['total']) ?></b></span></div>
   </div>
   <?php if ($isCod && $dep > 0): ?>
     <div class="sum">
-      <div class="sum-row"><span>مقدم الشحن (فودافون كاش)</span><b><?= money($dep) ?></b></div>
-      <div class="sum-row"><span>الباقي عند الاستلام</span><b><?= money($due) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('مقدم الشحن (فودافون كاش)', 'Shipping deposit (Vodafone Cash)')) ?></span><b><?= money($dep) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الباقي عند الاستلام', 'Remainder on delivery')) ?></span><b><?= money($due) ?></b></div>
     </div>
   <?php endif; ?>
   <?php if ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box" style="background:#fbf3da">
-      <b>الدفع: فودافون كاش — كامل قيمة الطلب</b>
-      <p style="margin:6px 0 0">بتحوّل <b><?= money($order['total']) ?></b> على فودافون كاش </p><div class="pay-num"><span class="muted small" style="display:block">رقم فودافون كاش</span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button></div><p style="margin:6px 0 0">قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.</p>
+      <b><?= esc(L('الدفع: فودافون كاش — كامل قيمة الطلب', 'Payment: Vodafone Cash — the full order value')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('بتحوّل ', 'Transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على فودافون كاش', ' by Vodafone Cash')) ?> </p><div class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></div><p style="margin:6px 0 0"><?= esc(L('قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.', 'Before shipping. Nothing is paid to the courier.')) ?></p>
     </div>
   <?php elseif ($isCod && $dep > 0): ?>
     <div class="note-box" style="background:#fbf3da">
-      <b>الدفع: كاش عند الاستلام</b>
-      <p style="margin:6px 0 0">مقدم الشحن <b><?= money($dep) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>، والباقي <b><?= money($due) ?></b> كاش للمندوب وقت التسليم.</p>
+      <b><?= esc(L('الدفع: كاش عند الاستلام', 'Payment: cash on delivery')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('مقدم الشحن ', 'Shipping deposit ')) ?><b><?= money($dep) ?></b><?= esc(L(' على فودافون كاش ', ' by Vodafone Cash ')) ?><b><?= esc(setting('vodafone')) ?></b><?= esc(L('، والباقي ', ', and the rest ')) ?><b><?= money($due) ?></b><?= esc(L(' كاش للمندوب وقت التسليم.', ' in cash to the courier on delivery.')) ?></p>
     </div>
   <?php else: ?>
     <div class="note-box" style="background:#fbf3da">
-      <b>الدفع: كاش عند الاستلام</b>
-      <p style="margin:6px 0 0">مفيش مقدم — بتدفع <b><?= money($due > 0 ? $due : $order['total']) ?></b> كاش للمندوب وقت التسليم.</p>
+      <b><?= esc(L('الدفع: كاش عند الاستلام', 'Payment: cash on delivery')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('مفيش مقدم — بتدفع ', 'No deposit — you pay ')) ?><b><?= money($due > 0 ? $due : $order['total']) ?></b><?= esc(L(' كاش للمندوب وقت التسليم.', ' in cash to the courier on delivery.')) ?></p>
     </div>
   <?php endif; ?>
-  <?php if (!empty($order['phone2'])): ?><p>موبايل تاني: <b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
-  <?php if (!empty($order['extra'])): ?><div class="note-box"><b>تفاصيل زيادة</b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
+  <?php if (!empty($order['phone2'])): ?><p><?= esc(L('موبايل تاني: ', 'Second phone: ')) ?><b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
+  <?php if (!empty($order['extra'])): ?><div class="note-box"><b><?= esc(L('تفاصيل زيادة', 'Extra details')) ?></b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
   <?php if ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box">
-      <b>تعليمات فودافون كاش</b>
+      <b><?= esc(L('تعليمات فودافون كاش', 'Vodafone Cash instructions')) ?></b>
       <ol>
-        <li>افتح تطبيق فودافون كاش واختار "تحويل".</li>
-        <li>حوّل <b><?= money($order['total']) ?></b> على الرقم <b><?= esc(setting('vodafone')) ?></b>.</li>
-        <li>اكتب رقم الطلب <b><?= esc($order['code']) ?></b> في الملاحظات لو أمكن.</li>
-        <li>ابعت صورة التحويل على واتساب على نفس الرقم، وهنأكد الطلب فورًا.</li>
+        <li><?= esc(L('افتح تطبيق فودافون كاش واختار "تحويل".', 'Open the Vodafone Cash app and choose "Transfer".')) ?></li>
+        <li><?= esc(L('حوّل ', 'Transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على الرقم ', ' to the number ')) ?><b><?= esc(setting('vodafone')) ?></b>.</li>
+        <li><?= esc(L('اكتب رقم الطلب ', 'Put the order number ')) ?><b><?= esc($order['code']) ?></b><?= esc(L(' في الملاحظات لو أمكن.', ' in the notes if you can.')) ?></li>
+        <li><?= esc(L('ابعت صورة التحويل على واتساب على نفس الرقم، وهنأكد الطلب فورًا.', 'Send the transfer photo on WhatsApp to the same number and we will confirm the order right away.')) ?></li>
       </ol>
     </div>
   <?php elseif ($isCod): ?>
     <div class="note-box">
-      <b>تعليمات الدفع عند الاستلام</b>
+      <b><?= esc(L('تعليمات الدفع عند الاستلام', 'Cash on delivery instructions')) ?></b>
       <?php if ($dep > 0): ?>
       <ol>
-        <li>حوّل مقدم الشحن <b><?= money($dep) ?></b> على فودافون كاش <b><?= esc(setting('vodafone')) ?></b>.</li>
-        <li>ابعت صورة التحويل على واتساب على نفس الرقم مع رقم الطلب <b><?= esc($order['code']) ?></b>.</li>
-        <li>الباقي <b><?= money($due) ?></b> بتدفعه كاش للمندوب وقت التسليم.</li>
+        <li><?= esc(L('حوّل مقدم الشحن ', 'Transfer the shipping deposit ')) ?><b><?= money($dep) ?></b><?= esc(L(' على فودافون كاش ', ' by Vodafone Cash ')) ?><b><?= esc(setting('vodafone')) ?></b>.</li>
+        <li><?= esc(L('ابعت صورة التحويل على واتساب على نفس الرقم مع رقم الطلب ', 'Send the transfer photo on WhatsApp to the same number with the order number ')) ?><b><?= esc($order['code']) ?></b>.</li>
+        <li><?= esc(L('الباقي ', 'The remaining ')) ?><b><?= money($due) ?></b><?= esc(L(' بتدفعه كاش للمندوب وقت التسليم.', ' is paid in cash to the courier on delivery.')) ?></li>
       </ol>
       <?php else: ?>
-      <p>الشحن مجاني على الطلب ده، فمفيش مقدم — الإجمالي <b><?= money($due) ?></b> بتدفعه كاش للمندوب عند التسليم.</p>
+      <p><?= esc(L('الشحن مجاني على الطلب ده، فمفيش مقدم — الإجمالي ', 'Shipping is free on this order, so there is no deposit — the total ')) ?><b><?= money($due) ?></b><?= esc(L(' بتدفعه كاش للمندوب عند التسليم.', ' is paid in cash to the courier on delivery.')) ?></p>
       <?php endif; ?>
     </div>
   <?php else: ?>
-    <p class="muted">الشحن حسب المحافظة ومحسوب في الإجمالي، والدفع كاش للمندوب.</p>
+    <p class="muted"><?= esc(L('الشحن حسب المحافظة ومحسوب في الإجمالي، والدفع كاش للمندوب.', 'Shipping depends on the governorate and is included in the total. Payment is cash to the courier.')) ?></p>
   <?php endif; ?>
   <div class="note-box">
-    <b>تابع طلبك</b>
-    <p style="margin:6px 0 10px">من صفحة التتبع هتشوف حالة الطلب لحظة بلحظة، وصور البوليصة والمنتج بعد الشحن. هتحتاج رقم الطلب ورقم الموبايل اللي طلبت بيه.</p>
-    <a class="btn primary" href="<?= esc(track_link($order)) ?>">صفحة تتبع الطلب</a>
-    <p class="muted small" style="margin:10px 0 0">لو حابب تلغي طلبك، تقدر تلغيه من صفحة تتبع الطلب قبل ما نشحنه.</p>
+    <b><?= esc(L('تابع طلبك', 'Track your order')) ?></b>
+    <p style="margin:6px 0 10px"><?= esc(L('من صفحة التتبع هتشوف حالة الطلب لحظة بلحظة، وصور البوليصة والمنتج بعد الشحن. هتحتاج رقم الطلب ورقم الموبايل اللي طلبت بيه.', 'The tracking page shows the order status as it changes, plus the shipping label and product photos after dispatch. You will need the order number and the phone you ordered with.')) ?></p>
+    <a class="btn primary" href="<?= esc(track_link($order)) ?>"><?= esc(L('صفحة تتبع الطلب', 'Order tracking page')) ?></a>
+    <p class="muted small" style="margin:10px 0 0"><?= esc(L('لو حابب تلغي طلبك، تقدر تلغيه من صفحة تتبع الطلب قبل ما نشحنه.', 'If you want to cancel, you can do it from the tracking page before we ship.')) ?></p>
   </div>
-  <p class="muted small">احتفظ برقم الطلب <?= esc($order['code']) ?> للمتابعة.</p>
-  <p class="muted small">لو فيه أي مشكلة في المنتج، تقدر تعمل طلب استبدال من <a class="ulink" href="exchange.php">صفحة الاستبدال والاسترجاع</a> خلال 14 يوم من الاستلام.</p>
+  <p class="muted small"><?= esc(L('احتفظ برقم الطلب ', 'Keep the order number ')) ?><?= esc($order['code']) ?><?= esc(L(' للمتابعة.', ' for tracking.')) ?></p>
+  <p class="muted small"><?= esc(L('لو فيه أي مشكلة في المنتج، تقدر تعمل طلب استبدال من ', 'If anything is wrong with the product, you can request an exchange from the ')) ?><a class="ulink" href="exchange.php"><?= esc(L('صفحة الاستبدال والاسترجاع', 'exchange and return page')) ?></a><?= esc(L(' خلال 14 يوم من الاستلام.', ' within 14 days of delivery.')) ?></p>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
 <script>
 (function () {
-  function done(btn) { var t = btn.textContent; btn.textContent = 'تم النسخ ✓'; setTimeout(function () { btn.textContent = t; }, 1800); }
+  function done(btn) { var t = btn.textContent; btn.textContent = <?= json_encode(L('تم النسخ ✓', 'Copied ✓')) ?>; setTimeout(function () { btn.textContent = t; }, 1800); }
   function copy(text, btn) {
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(function () { done(btn); }, function () { fallback(text, btn); });
@@ -134,7 +135,7 @@ if (!empty($order['note'])) $waLines[] = 'ملاحظات: ' . $order['note'];
     var ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
-    try { document.execCommand('copy'); done(btn); } catch (e) { alert('انسخ الرقم يدويًا: ' + text); }
+    try { document.execCommand('copy'); done(btn); } catch (e) { alert(<?= json_encode(L('انسخ الرقم يدويًا: ', 'Copy the number manually: ')) ?> + text); }
     document.body.removeChild(ta);
   }
   document.addEventListener('click', function (e) {

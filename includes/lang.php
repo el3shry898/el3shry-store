@@ -66,7 +66,7 @@ if (!defined('LANG_LOADED')) {
   function snote(string $k): string {
     if (!is_en()) return status_note($k);
     $m = [
-      'new' => 'We received your order and are reviewing it. Nothing needed from you right now.',
+      'new' => 'We received your order and are reviewing it.',
       'processing' => 'Your order is confirmed and being prepared.',
       'shipped' => 'Your order has shipped and is on its way.',
       'delivered' => 'Your order has been delivered. Thank you.',
@@ -98,6 +98,11 @@ if (!defined('LANG_LOADED')) {
   function pdesc(array $row): string {
     if (is_en() && !empty($row['desc_en'])) return (string)$row['desc_en'];
     return (string)($row['desc_ar'] ?? ($row['description'] ?? ''));
+  }
+  // اسم صنف داخل طلب (order_items) مع الرجوع للعربي
+  function item_name(array $row): string {
+    if (is_en() && !empty($row['name_en'])) return (string)$row['name_en'];
+    return (string)($row['name'] ?? ($row['name_ar'] ?? ''));
   }
   // اسم القسم حسب اللغة
   function cname(array $row): string {

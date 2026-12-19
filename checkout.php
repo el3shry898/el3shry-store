@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/lang.php';
 start_session();
 $cart = cart_items();
 if (!$cart['items']) { header('Location: cart.php'); exit; }
@@ -12,12 +13,12 @@ list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   foreach ($old as $k => $v) $old[$k] = trim((string)($_POST[$k] ?? $v));
-  if (mb_strlen($old['name']) < 3) $errors[] = 'اكتب اسمك بالكامل.';
-  if (!preg_match('/^0?1[0-9]{9}$/', preg_replace('/\s+/', '', $old['phone']))) $errors[] = 'رقم الموبايل غير صحيح (مثال: 01012345678).';
-  if ($old['phone2'] !== '' && !preg_match('/^0?1[0-9]{9}$/', preg_replace('/\s+/', '', $old['phone2']))) $errors[] = 'الرقم التاني مش صحيح (مثال: 01012345678) أو سيبه فاضي.';
-  if (mb_strlen($old['address']) < 10) $errors[] = 'اكتب العنوان بالتفصيل.';
-  if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = 'اختار المحافظة.';
-  if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = 'اختار طريقة الدفع.';
+  if (mb_strlen($old['name']) < 3) $errors[] = L('اكتب اسمك بالكامل.', 'Write your full name.');
+  if (!preg_match('/^0?1[0-9]{9}$/', preg_replace('/\s+/', '', $old['phone']))) $errors[] = L('رقم الموبايل غير صحيح (مثال: 01012345678).', 'The phone number is not valid (example: 01012345678).');
+  if ($old['phone2'] !== '' && !preg_match('/^0?1[0-9]{9}$/', preg_replace('/\s+/', '', $old['phone2']))) $errors[] = L('الرقم التاني مش صحيح (مثال: 01012345678) أو سيبه فاضي.', 'The second number is not valid (example: 01012345678), or leave it empty.');
+  if (mb_strlen($old['address']) < 10) $errors[] = L('اكتب العنوان بالتفصيل.', 'Write the address in detail.');
+  if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = L('اختار المحافظة.', 'Choose the governorate.');
+  if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = L('اختار طريقة الدفع.', 'Choose the payment method.');
   $ship = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0);
   $grand = $cart['total'] + $ship;
   list($codDep, $codDue) = cod_upfront($grand, $ship);
@@ -26,22 +27,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // إيصال تحويل فودافون كاش
   $rf = $_FILES['receipt'] ?? null;
   $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-  if ($old['pay_method'] === 'vodafone' && !$hasReceipt) $errors[] = 'ارفع صورة إيصال تحويل فودافون كاش.';
+  if ($old['pay_method'] === 'vodafone' && !$hasReceipt) $errors[] = L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.');
   if ($hasReceipt) {
-    if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = 'فشل رفع صورة الإيصال، جرّب تاني.';
-    elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = 'صورة الإيصال لازم تكون أقل من 6 ميجا.';
+    if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = L('فشل رفع صورة الإيصال، جرّب تاني.', 'The receipt photo did not upload, try again.');
+    elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = L('صورة الإيصال لازم تكون أقل من 6 ميجا.', 'The receipt photo must be under 6 MB.');
     else {
       $rext = strtolower(pathinfo($rf['name'], PATHINFO_EXTENSION));
-      if (!in_array($rext, ['jpg', 'jpeg', 'png', 'webp'], true)) $errors[] = 'صورة الإيصال لازم تكون jpg أو png أو webp.';
+      if (!in_array($rext, ['jpg', 'jpeg', 'png', 'webp'], true)) $errors[] = L('صورة الإيصال لازم تكون jpg أو png أو webp.', 'The receipt photo must be jpg, png or webp.');
     }
   }
   // التأكد من الكميات المتاحة قبل إنشاء الطلب
   if (!$errors) {
     foreach ($cart['items'] as $it) {
-      $sk = db()->prepare('SELECT stock, name_ar FROM products WHERE id=?'); $sk->execute([(int)$it['id']]);
+      $sk = db()->prepare('SELECT stock, name_ar, name_en FROM products WHERE id=?'); $sk->execute([(int)$it['id']]);
       $row0 = $sk->fetch();
-      if ($row0 && (int)$row0['stock'] <= 0) { $errors[] = 'المنتج "' . $row0['name_ar'] . '" خلص. شيله من السلة وجرب تاني.'; }
-      elseif ($row0 && (int)$it['qty'] > (int)$row0['stock']) { $errors[] = 'الكمية المتاحة من "' . $row0['name_ar'] . '" هي ' . (int)$row0['stock'] . ' بس. عدّل الكمية.'; }
+      if ($row0 && (int)$row0['stock'] <= 0) { $errors[] = L('المنتج "', 'The product "') . pname($row0) . L('" خلص. شيله من السلة وجرب تاني.', '" is sold out. Remove it from the cart and try again.'); }
+      elseif ($row0 && (int)$it['qty'] > (int)$row0['stock']) { $errors[] = is_en() ? ('Only ' . (int)$row0['stock'] . ' of "' . pname($row0) . '" are available. Adjust the quantity.') : ('الكمية المتاحة من "' . $row0['name_ar'] . '" هي ' . (int)$row0['stock'] . ' بس. عدّل الكمية.'); }
     }
   }
   if (!$errors) {
@@ -73,67 +74,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: order.php?id=' . $oid . '&t=' . $token); exit;
   }
 }
-$pageTitle = 'إتمام الطلب';
+$pageTitle = L('إتمام الطلب', 'Checkout');
 require __DIR__ . '/includes/header.php';
 ?>
-<h1 class="page-title">إتمام الطلب</h1>
+<h1 class="page-title"><?= esc(L('إتمام الطلب', 'Checkout')) ?></h1>
 <?php if ($errors): ?><div class="alert"><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div><?php endif; ?>
 <form method="post" class="checkout" enctype="multipart/form-data">
   <section class="panel">
-    <h2>بيانات التوصيل</h2>
+    <h2><?= esc(L('بيانات التوصيل', 'Delivery details')) ?></h2>
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
-    <label>الاسم بالكامل<input name="name" value="<?= esc($old['name']) ?>" required></label>
-    <label>رقم الموبايل<input name="phone" value="<?= esc($old['phone']) ?>" inputmode="tel" placeholder="01xxxxxxxxx" required></label>
-    <label>رقم موبايل تاني (اختياري)<input name="phone2" value="<?= esc($old['phone2']) ?>" inputmode="tel" placeholder="01xxxxxxxxx"></label>
-    <label>المحافظة
+    <label><?= esc(L('الاسم بالكامل', 'Full name')) ?><input name="name" value="<?= esc($old['name']) ?>" required></label>
+    <label><?= esc(L('رقم الموبايل', 'Phone number')) ?><input name="phone" value="<?= esc($old['phone']) ?>" inputmode="tel" placeholder="01xxxxxxxxx" required></label>
+    <label><?= esc(L('رقم موبايل تاني (اختياري)', 'Second phone number (optional)')) ?><input name="phone2" value="<?= esc($old['phone2']) ?>" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+    <label><?= esc(L('المحافظة', 'Governorate')) ?>
       <select name="governorate">
-        <?php foreach (GOVS as $g): ?><option value="<?= esc($g[0]) ?>" <?= $old['governorate'] === $g[0] ? 'selected' : '' ?>><?= esc($g[1]) ?></option><?php endforeach; ?>
+        <?php foreach (GOVS as $g): ?><option value="<?= esc($g[0]) ?>" <?= $old['governorate'] === $g[0] ? 'selected' : '' ?>><?= esc(gov_name($g[0])) ?></option><?php endforeach; ?>
       </select>
     </label>
-    <label>العنوان بالتفصيل<input name="address" value="<?= esc($old['address']) ?>" placeholder="الشارع، رقم العمارة، علامة مميزة" required></label>
-    <label>تفاصيل زيادة (اختياري)<textarea name="extra" rows="3" placeholder="لو عايز تكتب أي حاجة زيادة، اكتبها هنا"><?= esc($old['extra']) ?></textarea></label>
+    <label><?= esc(L('العنوان بالتفصيل', 'Address in detail')) ?><input name="address" value="<?= esc($old['address']) ?>" placeholder="<?= esc(L('الشارع، رقم العمارة، علامة مميزة', 'Street, building number, a landmark')) ?>" required></label>
+    <label><?= esc(L('تفاصيل زيادة (اختياري)', 'Extra details (optional)')) ?><textarea name="extra" rows="3" placeholder="<?= esc(L('لو عايز تكتب أي حاجة زيادة، اكتبها هنا', 'Anything else you want to tell us, write it here')) ?>"><?= esc($old['extra']) ?></textarea></label>
   </section>
   <section class="panel">
-    <h2>طريقة الدفع</h2>
+    <h2><?= esc(L('طريقة الدفع', 'Payment method')) ?></h2>
     <label class="radio">
       <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
-      <span><b>فودافون كاش</b><br><span class="muted small">حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.</span>
-        <span class="pay-num"><span class="muted small" style="display:block">رقم فودافون كاش</span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px">كوبي</button></span>
+      <span><b><?= esc(L('فودافون كاش', 'Vodafone Cash')) ?></b><br><span class="muted small"><?= esc(L('حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.', 'Transfer the amount to the number below and send us the transfer photo on WhatsApp after confirming the order.')) ?></span>
+        <span class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></span>
       </span>
     </label>
     <label class="radio">
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
-      <span><b>الدفع عند الاستلام</b><br><span class="muted small">بتدفع مصاريف الشحن مقدم على فودافون كاش <?= esc(setting('vodafone')) ?>، والباقي كاش للمندوب عند التسليم.</span></span>
+      <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('بتدفع مصاريف الشحن مقدم على فودافون كاش ', 'You pay the shipping cost up front by Vodafone Cash ')) ?><?= esc(setting('vodafone')) ?><?= esc(L('، والباقي كاش للمندوب عند التسليم.', ', and the rest in cash to the courier on delivery.')) ?></span></span>
     </label>
-    <label>صورة إيصال التحويل (مطلوبة لو اخترت فودافون كاش)<input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote">لو الدفع فودافون كاش، ارفع صورة التحويل عشان نأكد الطلب بسرعة. لو الدفع عند الاستلام مش لازم.</span></label>
+    <label><?= esc(L('صورة إيصال التحويل (مطلوبة لو اخترت فودافون كاش)', 'Transfer receipt photo (required if you chose Vodafone Cash)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو الدفع فودافون كاش، ارفع صورة التحويل عشان نأكد الطلب بسرعة. لو الدفع عند الاستلام مش لازم.', 'With Vodafone Cash, upload the transfer photo so we can confirm the order quickly. With cash on delivery it is not needed.')) ?></span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
-      <div class="sum-row"><span>المنتجات</span><b><?= money($cart['total']) ?></b></div>
-      <div class="sum-row"><span>الشحن (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipVal"><?= $allOffers ? 'مجاني' : money($shipNow) ?></b></div>
-      <div class="sum-row cod-only" id="depRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span>مقدم الشحن (فودافون كاش)</span><b id="depVal"><?= money($codDep) ?></b></div>
-      <div class="sum-row cod-only" id="dueRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span>الباقي عند الاستلام</span><b id="dueVal"><?= money($codDue) ?></b></div>
-      <div class="cart-total"><span>الإجمالي: <b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary">تأكيد الطلب</button></div>
+      <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipVal"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNow) ?></b></div>
+      <div class="sum-row cod-only" id="depRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('مقدم الشحن (فودافون كاش)', 'Shipping deposit (Vodafone Cash)')) ?></span><b id="depVal"><?= money($codDep) ?></b></div>
+      <div class="sum-row cod-only" id="dueRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('الباقي عند الاستلام', 'Remainder on delivery')) ?></span><b id="dueVal"><?= money($codDue) ?></b></div>
+      <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary"><?= esc(L('تأكيد الطلب', 'Confirm the order')) ?></button></div>
     </div>
-    <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>">الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.</p>
-    <?php if ($allOffers): ?><p class="ship-note free">الشحن مجاني — إجمالي المنتجات فوق <?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
+    <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>"><?= esc(L('الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.', 'Shipping is free on this order, so there is no deposit — you pay the total in cash to the courier on delivery.')) ?></p>
+    <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
   </section>
 </form>
 <script>
 (function () {
-  var fees = <?= json_encode(array_reduce(GOVS, function ($c, $g) use ($fees) { $c[$g[0]] = ['name' => $g[1], 'fee' => $fees[$g[0]] ?? 0]; return $c; }, []), JSON_UNESCAPED_UNICODE) ?>;
+  var fees = <?= json_encode(array_reduce(GOVS, function ($c, $g) use ($fees) { $c[$g[0]] = ['name' => gov_name($g[0]), 'fee' => $fees[$g[0]] ?? 0]; return $c; }, []), JSON_UNESCAPED_UNICODE) ?>;
   var allOffers = <?= $allOffers ? 'true' : 'false' ?>;
   var items = <?= json_encode((float)$cart['total']) ?>;
 
   var sel = document.querySelector('select[name="governorate"]');
   if (!sel) return;
-  function fmt(n) { return n.toFixed(2) + ' ج.م'; }
+  var CUR = <?= json_encode(is_en() ? ' EGP' : ' ج.م') ?>, FREE = <?= json_encode(L('مجاني', 'Free')) ?>;
+  function fmt(n) { return n.toFixed(2) + CUR; }
   function isCod0() { var r = document.querySelector('input[name="pay_method"]:checked'); return r && r.value === 'cod'; }
   function upd() {
     var row = fees[sel.value] || { name: '', fee: 0 };
     var ship = allOffers ? 0 : row.fee;
     var grand = items + ship;
     document.getElementById('govName').textContent = row.name;
-    document.getElementById('shipVal').textContent = allOffers ? 'مجاني' : fmt(ship);
+    document.getElementById('shipVal').textContent = allOffers ? FREE : fmt(ship);
     document.getElementById('grandVal').textContent = fmt(grand);
     var dep = ship;
     document.getElementById('depVal').textContent = fmt(dep);
@@ -153,7 +155,7 @@ require __DIR__ . '/includes/header.php';
 <?php require __DIR__ . '/includes/footer.php'; ?>
 <script>
 (function () {
-  function done(btn) { var t = btn.textContent; btn.textContent = 'تم النسخ ✓'; setTimeout(function () { btn.textContent = t; }, 1800); }
+  function done(btn) { var t = btn.textContent; btn.textContent = <?= json_encode(L('تم النسخ ✓', 'Copied ✓')) ?>; setTimeout(function () { btn.textContent = t; }, 1800); }
   function copy(text, btn) {
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(function () { done(btn); }, function () { fallback(text, btn); });
@@ -163,7 +165,7 @@ require __DIR__ . '/includes/header.php';
     var ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
-    try { document.execCommand('copy'); done(btn); } catch (e) { alert('انسخ الرقم يدويًا: ' + text); }
+    try { document.execCommand('copy'); done(btn); } catch (e) { alert(<?= json_encode(L('انسخ الرقم يدويًا: ', 'Copy the number manually: ')) ?> + text); }
     document.body.removeChild(ta);
   }
   document.addEventListener('click', function (e) {

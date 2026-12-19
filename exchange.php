@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/lang.php';
 start_session();
-$pageTitle = 'استبدال / استرجاع';
+$pageTitle = L('استبدال / استرجاع', 'Exchange / Return');
 $errors = [];
 $order = null; $items = []; $products = [];
 $ident = trim((string)($_REQUEST['ident'] ?? ''));
@@ -38,20 +39,20 @@ function exchange_rate_hit(): void {
 
 if ($ident !== '') {
   if (!exchange_rate_ok()) {
-    $errors[] = 'محاولات كتير من نفس الجهاز. استنى ربع ساعة وجرب تاني.';
+    $errors[] = L('محاولات كتير من نفس الجهاز. استنى ربع ساعة وجرب تاني.', 'Too many attempts from this device. Wait 15 minutes and try again.');
   } else {
     $order = exchange_find_order($ident);
     if (!$order) {
       exchange_rate_hit();
-      $errors[] = 'مفيش طلب بالكود أو الرقم ده. راجع رقم الطلب أو رقم الموبايل اللي طلبت بيه.';
+      $errors[] = L('مفيش طلب بالكود أو الرقم ده. راجع رقم الطلب أو رقم الموبايل اللي طلبت بيه.', 'No order matches that code or phone number. Check the order number or the phone you ordered with.');
     } elseif ($order['status'] === 'cancelled') {
-      $errors[] = 'الطلب ده ملغي، فمينفعش يتعمل له استبدال. كلمنا على واتساب لو محتاج مساعدة.';
+      $errors[] = L('الطلب ده ملغي، فمينفعش يتعمل له استبدال. كلمنا على واتساب لو محتاج مساعدة.', 'This order is cancelled, so it cannot be exchanged. Message us on WhatsApp if you need help.');
       $order = null;
     } else {
-      $st = db()->prepare('SELECT * FROM order_items WHERE order_id=? ORDER BY id');
+      $st = db()->prepare('SELECT oi.*, p.name_en AS name_en FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? ORDER BY oi.id');
       $st->execute([$order['id']]);
       $items = $st->fetchAll();
-      $products = db()->query('SELECT id,name_ar,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
+      $products = db()->query('SELECT id,name_ar,name_en,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
       $step = 'form';
     }
   }
@@ -61,10 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
   csrf_check();
   $oid = (int)($_POST['order_id'] ?? 0);
   $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $order = $st->fetch();
-  if (!$order) { $errors[] = 'الطلب مش موجود.'; $step = 'identify'; }
+  if (!$order) { $errors[] = L('الطلب مش موجود.', 'Order not found.'); $step = 'identify'; }
   else {
-    $st = db()->prepare('SELECT * FROM order_items WHERE order_id=? ORDER BY id'); $st->execute([$oid]); $items = $st->fetchAll();
-    $products = db()->query('SELECT id,name_ar,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
+    $st = db()->prepare('SELECT oi.*, p.name_en AS name_en FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=? ORDER BY oi.id'); $st->execute([$oid]); $items = $st->fetchAll();
+    $products = db()->query('SELECT id,name_ar,name_en,price FROM products WHERE is_active=1 ORDER BY name_ar')->fetchAll();
     $step = 'form';
     $itemId = (int)($_POST['item_id'] ?? 0);
     $repId = (int)($_POST['replacement_id'] ?? 0);
@@ -72,11 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
     $ourFault = false;
     $item = null;
     foreach ($items as $it) { if ((int)$it['id'] === $itemId) $item = $it; }
-    if (!$item) $errors[] = 'اختار القطعة اللي عايز تستبدلها.';
+    if (!$item) $errors[] = L('اختار القطعة اللي عايز تستبدلها.', 'Choose the item you want to exchange.');
     $rep = null;
     foreach ($products as $p) { if ((int)$p['id'] === $repId) $rep = $p; }
-    if (!$rep) $errors[] = 'اختار المنتج البديل.';
-    if (mb_strlen($note) < 10) $errors[] = 'اكتب سبب الاستبدال بتفصيل أكتر.';
+    if (!$rep) $errors[] = L('اختار المنتج البديل.', 'Choose the replacement product.');
+    if (mb_strlen($note) < 10) $errors[] = L('اكتب سبب الاستبدال بتفصيل أكتر.', 'Describe the reason for the exchange in more detail.');
     $saved = [];
     if (!$errors) {
       $files = $_FILES['photos'] ?? null;
@@ -84,21 +85,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
       if ($files && isset($files['name']) && is_array($files['name'])) {
         for ($i = 0; $i < count($files['name']); $i++) {
           if (($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
-          if ($files['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = 'فشل رفع الصور، جرّب تاني.'; break; }
-          if ($files['size'][$i] > 6 * 1024 * 1024) { $errors[] = 'كل صورة لازم تكون أقل من 6 ميجا.'; break; }
+          if ($files['error'][$i] !== UPLOAD_ERR_OK) { $errors[] = L('فشل رفع الصور، جرّب تاني.', 'The photos did not upload, try again.'); break; }
+          if ($files['size'][$i] > 6 * 1024 * 1024) { $errors[] = L('كل صورة لازم تكون أقل من 6 ميجا.', 'Each photo must be under 6 MB.'); break; }
           $ext = strtolower(pathinfo($files['name'][$i], PATHINFO_EXTENSION));
-          if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { $errors[] = 'الصور لازم تكون jpg أو png أو webp.'; break; }
+          if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) { $errors[] = L('الصور لازم تكون jpg أو png أو webp.', 'Photos must be jpg, png or webp.'); break; }
           $cnt++;
-          if ($cnt > 4) { $errors[] = 'أقصى عدد صور 4.'; break; }
+          if ($cnt > 4) { $errors[] = L('أقصى عدد صور 4.', 'Maximum 4 photos.'); break; }
           $nm = 'ret_' . bin2hex(random_bytes(8)) . '.' . $ext;
           $dir = __DIR__ . '/uploads/returns';
           if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
           if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
-          if (!@move_uploaded_file($files['tmp_name'][$i], $dir . '/' . $nm)) { $errors[] = 'فشل حفظ الصور.'; break; }
+          if (!@move_uploaded_file($files['tmp_name'][$i], $dir . '/' . $nm)) { $errors[] = L('فشل حفظ الصور.', 'Saving the photos failed.'); break; }
           $saved[] = $nm;
         }
       }
-      if (!$errors && count($saved) < 1) $errors[] = 'لازم ترفع صورة واحدة على الأقل للقطعة في حالتها الحالية.';
+      if (!$errors && count($saved) < 1) $errors[] = L('لازم ترفع صورة واحدة على الأقل للقطعة في حالتها الحالية.', 'Upload at least one photo of the item in its current condition.');
     }
     if ($errors) { foreach ($saved as $s) @unlink(__DIR__ . '/uploads/returns/' . $s); }
     else {
@@ -114,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
 }
 require __DIR__ . '/includes/header.php';
 ?>
-<h1 class="page-title">استبدال / استرجاع</h1>
+<h1 class="page-title"><?= esc(L('استبدال / استرجاع', 'Exchange / Return')) ?></h1>
 <?php if ($errors): ?>
   <div class="note-box" style="border-color:#f0c0c0;background:#fdf3f3">
     <?php foreach ($errors as $e): ?><p style="margin:4px 0"><?= esc($e) ?></p><?php endforeach; ?>
@@ -123,46 +124,46 @@ require __DIR__ . '/includes/header.php';
 
 <?php if ($step === 'identify'): ?>
 <div class="panel">
-  <p class="muted small">الاستبدال متاح خلال 14 يوم من استلام الطلب. اكتب رقم الموبايل أو رقم الطلب عشان نطلعلك طلبك.</p>
+  <p class="muted small"><?= esc(L('الاستبدال متاح خلال 14 يوم من استلام الطلب. اكتب رقم الموبايل أو رقم الطلب عشان نطلعلك طلبك.', 'Exchanges are available within 14 days of receiving your order. Enter your phone number or order number and we will pull up your order.')) ?></p>
   <form method="post">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
-    <label>رقم الموبايل أو رقم الطلب<input name="ident" value="<?= esc($ident) ?>" placeholder="01xxxxxxxxx أو E26121..." required></label>
-    <button class="btn primary">اعرض طلبي</button>
+    <label><?= esc(L('رقم الموبايل أو رقم الطلب', 'Phone number or order number')) ?><input name="ident" value="<?= esc($ident) ?>" placeholder="<?= esc(L('01xxxxxxxxx أو E26121...', '01xxxxxxxxx or E26121...')) ?>" required></label>
+    <button class="btn primary"><?= esc(L('اعرض طلبي', 'Show my order')) ?></button>
   </form>
 </div>
 <?php else: ?>
 <div class="panel">
-  <p><b>طلب <?= esc($order['code']) ?></b> · <?= esc($order['name']) ?> · <?= esc(fmt_dt($order['created_at'])) ?></p>
+  <p><b><?= esc(L('طلب', 'Order')) ?> <?= esc($order['code']) ?></b> · <?= esc($order['name']) ?> · <?= esc(fmt_dt($order['created_at'])) ?></p>
   <form method="post" enctype="multipart/form-data" id="exForm">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="submit">
     <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
-    <label>القطعة اللي عايز تستبدلها
+    <label><?= esc(L('القطعة اللي عايز تستبدلها', 'The item you want to exchange')) ?>
       <select name="item_id" id="itemSel" required>
-        <option value="">اختار القطعة</option>
+        <option value=""><?= esc(L('اختار القطعة', 'Choose the item')) ?></option>
         <?php foreach ($items as $it): ?>
-          <option value="<?= (int)$it['id'] ?>" data-price="<?= esc(number_format((float)$it['price'], 2, '.', '')) ?>"><?= esc($it['name']) ?> — <?= money($it['price']) ?></option>
+          <option value="<?= (int)$it['id'] ?>" data-price="<?= esc(number_format((float)$it['price'], 2, '.', '')) ?>"><?= esc(item_name($it)) ?> — <?= money($it['price']) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
-    <label>المنتج البديل
+    <label><?= esc(L('المنتج البديل', 'Replacement product')) ?>
       <select name="replacement_id" id="repSel" required>
-        <option value="">اختار البديل</option>
+        <option value=""><?= esc(L('اختار البديل', 'Choose the replacement')) ?></option>
         <?php foreach ($products as $p): ?>
-          <option value="<?= (int)$p['id'] ?>" data-price="<?= esc(number_format((float)$p['price'], 2, '.', '')) ?>"><?= esc($p['name_ar']) ?> — <?= money($p['price']) ?></option>
+          <option value="<?= (int)$p['id'] ?>" data-price="<?= esc(number_format((float)$p['price'], 2, '.', '')) ?>"><?= esc(pname($p)) ?> — <?= money($p['price']) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
-    <label>صور القطعة في حالتها الحالية (من 1 لـ 4 صور، jpg/png/webp)<input type="file" name="photos[]" accept="image/*" multiple required></label>
-    <label>ملاحظات<textarea name="note" rows="4" required placeholder="اكتب المشكلة أو سبب الاستبدال بالتفصيل"></textarea></label>
+    <label><?= esc(L('صور القطعة في حالتها الحالية (من 1 لـ 4 صور، jpg/png/webp)', 'Photos of the item in its current condition (1 to 4 photos, jpg/png/webp)')) ?><input type="file" name="photos[]" accept="image/*" multiple required></label>
+    <label><?= esc(L('ملاحظات', 'Notes')) ?><textarea name="note" rows="4" required placeholder="<?= esc(L('اكتب المشكلة أو سبب الاستبدال بالتفصيل', 'Describe the problem or the reason for the exchange in detail')) ?>"></textarea></label>
 
     <div class="pay-num" id="exCalc" style="display:none">
-      <span class="muted small" style="display:block">حساب فرق السعر</span>
+      <span class="muted small" style="display:block"><?= esc(L('حساب فرق السعر', 'Price difference')) ?></span>
       <div class="small" id="exLines" style="margin-top:6px"></div>
       <b id="exTotal" style="display:block;margin-top:8px"></b>
-      <span class="muted small">تقديري — بيتأكد بعد المراجعة، ولو العيب من عندنا الشحن بيبقى علينا.</span>
+      <span class="muted small"><?= esc(L('تقديري — بيتأكد بعد المراجعة، ولو العيب من عندنا الشحن بيبقى علينا.', 'Estimated — confirmed after review. If the fault is ours, we cover the shipping.')) ?></span>
     </div>
-    <button class="btn primary">إرسال طلب الاستبدال</button>
+    <button class="btn primary"><?= esc(L('إرسال طلب الاستبدال', 'Send the exchange request')) ?></button>
   </form>
 </div>
 <script>
@@ -171,7 +172,14 @@ require __DIR__ . '/includes/header.php';
   var i = document.getElementById('itemSel'), r = document.getElementById('repSel'),
       box = document.getElementById('exCalc'),
       lines = document.getElementById('exLines'), tot = document.getElementById('exTotal');
-  function fmt(n) { return n.toFixed(2) + ' ج.م'; }
+  var CUR = <?= json_encode(is_en() ? ' EGP' : ' ج.م') ?>,
+      TXT_DIFF = <?= json_encode(L('فرق السعر: ', 'Price difference: ')) ?>,
+      TXT_CRED = <?= json_encode(L('رصيد لك ', 'Credit for you ')) ?>,
+      TXT_SHIP = <?= json_encode(L('الشحن: ', 'Shipping: ')) ?>,
+      TXT_DUE = <?= json_encode(L('المطلوب دفعه: ', 'Amount due: ')) ?>,
+      TXT_CRED2 = <?= json_encode(L('رصيد لك: ', 'Credit for you: ')) ?>,
+      TXT_NONE = <?= json_encode(L('مفيش مبلغ مطلوب', 'No payment required')) ?>;
+  function fmt(n) { return n.toFixed(2) + CUR; }
   function calc() {
     var ip = parseFloat(i.value ? i.options[i.selectedIndex].getAttribute('data-price') : '');
     var rp = parseFloat(r.value ? r.options[r.selectedIndex].getAttribute('data-price') : '');
@@ -179,10 +187,10 @@ require __DIR__ . '/includes/header.php';
     var diff = rp - ip;
     var sh = ship;
     var total = diff + sh;
-    var html = '<div>فرق السعر: ' + (diff >= 0 ? fmt(diff) : 'رصيد لك ' + fmt(-diff)) + '</div>';
-    html += '<div>الشحن: ' + fmt(sh) + '</div>';
+    var html = '<div>' + TXT_DIFF + (diff >= 0 ? fmt(diff) : TXT_CRED + fmt(-diff)) + '</div>';
+    html += '<div>' + TXT_SHIP + fmt(sh) + '</div>';
     lines.innerHTML = html;
-    tot.textContent = total > 0 ? ('المطلوب دفعه: ' + fmt(total)) : (total < 0 ? ('رصيد لك: ' + fmt(-total)) : 'مفيش مبلغ مطلوب');
+    tot.textContent = total > 0 ? (TXT_DUE + fmt(total)) : (total < 0 ? (TXT_CRED2 + fmt(-total)) : TXT_NONE);
     box.style.display = 'block';
   }
   i.addEventListener('change', calc); r.addEventListener('change', calc);
