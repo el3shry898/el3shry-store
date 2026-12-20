@@ -248,7 +248,7 @@ if ($order):
         <tr><th>الباقي عند الاستلام</th><td><b><?= money($order['due']) ?></b></td></tr>
       <?php endif; ?>
       <tr><th>التاريخ</th><td><?= esc($order['created_at']) ?></td></tr>
-      <tr><th>رابط التتبع</th><td><a class="ulink" target="_blank" rel="noopener" href="<?= esc(track_link($order)) ?>"><?= esc(track_link($order)) ?></a></td></tr>
+      <tr><th>رابط التتبع</th><td><?php if ($custMasked): ?><span class="muted small">رابط التتبع فيه رقم العميل — متاح للتعديل الكامل بس.</span><?php else: ?><a class="ulink" target="_blank" rel="noopener" href="<?= esc(track_link($order)) ?>"><?= esc(track_link($order)) ?></a><?php endif; ?></td></tr>
     </table>
     <?php if ($pendingPrice): ?>
       <div class="note-box" style="background:#fbf3da;margin:0 0 12px">
