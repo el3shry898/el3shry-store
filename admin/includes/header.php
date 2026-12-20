@@ -65,6 +65,8 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
     <a class="<?= $active === 'returns' ? 'active' : '' ?>" href="returns.php">طلبات الاستبدال<?= $newRets ? ' (' . $newRets . ')' : '' ?></a>
+    <a class="<?= $active === 'sales-store' ? 'active' : '' ?>" href="sales.php?ch=store">مبيعات المتجر</a>
+    <a class="<?= $active === 'sales-shop' ? 'active' : '' ?>" href="sales.php?ch=shop">مبيعات المحل</a>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
     <a class="<?= $active === 'drafts' ? 'active' : '' ?>" href="drafts.php">مسودات المنتجات<?= $pendingDrafts ? ' (' . $pendingDrafts . ')' : '' ?></a>
     <a class="<?= $active === 'cats' ? 'active' : '' ?>" href="categories.php">الأقسام</a>

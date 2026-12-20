@@ -22,6 +22,11 @@ function db(): PDO {
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_images (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, image VARCHAR(150) NOT NULL,
     sort INT NOT NULL DEFAULT 0, INDEX (product_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS sales (
+    id INT AUTO_INCREMENT PRIMARY KEY, channel VARCHAR(10) NOT NULL, product_id INT NULL,
+    name VARCHAR(150) NOT NULL, buy_price DECIMAL(10,2) NOT NULL DEFAULT 0, sell_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 1, sold_on DATE NOT NULL, customer VARCHAR(100) NULL, note VARCHAR(300) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX (channel, sold_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'stock'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN stock INT NOT NULL DEFAULT 1 AFTER is_offer");
   }
