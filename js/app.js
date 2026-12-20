@@ -37,13 +37,12 @@ document.addEventListener('click', function (e) {
   input.focus();
 });
 
-// زرار الطلب: انسخ الرسالة وافتح شات واتساب على رقم العميل
+// زرار الطلب: انسخ رسالة الطلب بس (من غير ما يفتح أي واتساب)
 document.addEventListener('click', async function (e) {
   const b = e.target.closest('.wa-copy-open');
   if (!b) return;
   e.preventDefault();
   const msg = b.getAttribute('data-msg') || '';
-  const phone = b.getAttribute('data-phone') || '';
   let ok = false;
   try { await navigator.clipboard.writeText(msg); ok = true; } catch (_) {}
   if (!ok) {
@@ -55,5 +54,4 @@ document.addEventListener('click', async function (e) {
   }
   const note = b.parentElement ? b.parentElement.querySelector('.wa-note') : null;
   if (note) { note.style.display = 'inline'; if (!ok) { note.textContent = 'مقدرتش أنسخ تلقائيًا — افتح «شوف الرسالة اللي بتتنسخ» وانسخها بنفسك'; note.style.color = '#a32b2b'; } }
-  if (phone) window.open('https://wa.me/' + phone, '_blank', 'noopener');
 });
