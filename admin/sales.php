@@ -3,14 +3,14 @@ $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
 $kind = $isShop ? (string)($_GET['kind'] ?? 'ovw') : '';
-if ($isShop && !in_array($kind, ['ovw', 'acc', 'fix', 'exp', 'ship'], true)) $kind = 'ovw';
+if ($isShop && !in_array($kind, ['ovw', 'acc', 'fix', 'exp', 'ship', 'cash'], true)) $kind = 'ovw';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$KINDS = ['ovw' => 'نظرة عامة', 'acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
+$KINDS = ['ovw' => 'نظرة عامة', 'acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'cash' => 'الكاش', 'exp' => 'المصروفات'];
 $RC_TYPES = ['credit' => 'رصيد', 'net' => 'نت', 'bundle' => 'باقة'];
 
 
@@ -58,6 +58,24 @@ try {
     INDEX (on_date), INDEX (paid)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 } catch (Throwable $e) {}
 
+// الكاش: محفظة العميل والنقدي اللي في الإيد — كل حركة بتتسجل بدلتاها
+try {
+  db()->exec("CREATE TABLE IF NOT EXISTS shop_cash (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    kind VARCHAR(10) NOT NULL DEFAULT 'op',
+    optype VARCHAR(12) NULL,
+    customer VARCHAR(100) NULL,
+    phone VARCHAR(30) NULL,
+    amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    fee DECIMAL(12,2) NOT NULL DEFAULT 0,
+    wdelta DECIMAL(12,2) NOT NULL DEFAULT 0,
+    cdelta DECIMAL(12,2) NOT NULL DEFAULT 0,
+    on_date DATE NOT NULL,
+    note VARCHAR(200) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (on_date)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {}
+
 // الشهور: كل شهر ليه أرقامه، والافتراضي الشهر الحالي
 $curMonth = date('Y-m');
 $month = (string)($_GET['m'] ?? '');
@@ -79,6 +97,7 @@ $months = [];
 try {
   foreach (db()->query("SELECT DISTINCT DATE_FORMAT(sold_on,'%Y-%m') m FROM sales") as $r) { if (!empty($r['m'])) $months[(string)$r['m']] = true; }
   foreach (db()->query("SELECT DISTINCT DATE_FORMAT(spent_on,'%Y-%m') m FROM shop_expenses") as $r) { if (!empty($r['m'])) $months[(string)$r['m']] = true; }
+  foreach (db()->query("SELECT DISTINCT DATE_FORMAT(on_date,'%Y-%m') m FROM shop_cash") as $r) { if (!empty($r['m'])) $months[(string)$r['m']] = true; }
 } catch (Throwable $e) {}
 $months[$curMonth] = true; $months[$month] = true;
 $months = array_keys($months);
@@ -190,6 +209,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       header('Location: ' . $self . '?ch=shop&kind=ship&m=' . substr($rcDay, 0, 7) . '&rcsaved=1'); exit;
     }
   }
+  // الكاش: عملية سحب/إيداع، تعديل رصيد، أو ضبط الأرصدة
+  if ($isShop && in_array($action, ['cash_add', 'cash_del', 'cash_adj', 'cash_set'], true)) {
+    $cashBack = $self . '?ch=shop&kind=cash&m=' . $month;
+    $balRow = ['w' => 0, 'c' => 0];
+    try { $balRow = db()->query('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash')->fetch() ?: $balRow; } catch (Throwable $e) {}
+    $curW = round((float)($balRow['w'] ?? 0), 2);
+    $curC = round((float)($balRow['c'] ?? 0), 2);
+    if ($action === 'cash_del') {
+      db()->prepare('DELETE FROM shop_cash WHERE id=?')->execute([(int)($_POST['id'] ?? 0)]);
+      header('Location: ' . $cashBack . '&cashdel=1'); exit;
+    }
+    if ($action === 'cash_set') {
+      $tw = round((float)($_POST['set_wallet'] ?? 0), 2);
+      $tc = round((float)($_POST['set_cash'] ?? 0), 2);
+      $setDay = trim((string)($_POST['on_date'] ?? ''));
+      if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $setDay)) $setDay = $formDay;
+      if ($tw < 0 || $tc < 0) {
+        $errors[] = 'الأرصدة مينفعش تكون بالسالب.';
+      } else {
+        $dw = round($tw - $curW, 2); $dc = round($tc - $curC, 2);
+        db()->prepare("INSERT INTO shop_cash (kind,optype,customer,phone,amount,fee,wdelta,cdelta,on_date,note) VALUES ('set',NULL,NULL,NULL,0,0,?,?,?,?)")
+          ->execute([$dw, $dc, $setDay, 'ضبط الأرصدة']);
+        header('Location: ' . $cashBack . '&cashset=1'); exit;
+      }
+    }
+    if ($action === 'cash_adj' && !$errors) {
+      $adjWhere = (string)($_POST['adj_where'] ?? 'wallet');
+      $adjDir = (string)($_POST['adj_dir'] ?? 'in');
+      $adjAmt = round((float)($_POST['adj_amount'] ?? 0), 2);
+      $adjWhy = trim((string)($_POST['adj_reason'] ?? ''));
+      $adjDay = trim((string)($_POST['on_date'] ?? ''));
+      if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $adjDay)) $adjDay = $formDay;
+      if ($adjAmt <= 0) $errors[] = 'اكتب مبلغ التعديل.';
+      if ($adjWhy === '') $errors[] = 'اكتب سبب التعديل.';
+      $adjSign = $adjDir === 'out' ? -1 : 1;
+      $dw = 0.0; $dc = 0.0;
+      if ($adjWhere === 'cash') { $dc = $adjSign * $adjAmt; } else { $dw = $adjSign * $adjAmt; }
+      if (!$errors && ($curW + $dw) < -0.004) {
+        $errors[] = 'رصيد المحفظة مش كفاية: الرصيد الحالي ' . money($curW) . '.';
+      }
+      if (!$errors && ($curC + $dc) < -0.004) {
+        $errors[] = 'النقدي اللي في إيدك مش كفاية: الحالي ' . money($curC) . '.';
+      }
+      if (!$errors) {
+        db()->prepare("INSERT INTO shop_cash (kind,optype,customer,phone,amount,fee,wdelta,cdelta,on_date,note) VALUES ('adj',NULL,NULL,NULL,?,0,?,?,?,?)")
+          ->execute([$adjAmt, $dw, $dc, $adjDay, $adjWhy]);
+        header('Location: ' . $self . '?ch=shop&kind=cash&m=' . substr($adjDay, 0, 7) . '&cashadj=1'); exit;
+      }
+    }
+    if ($action === 'cash_add' && !$errors) {
+      $opType = (string)($_POST['optype'] ?? 'withdraw');
+      if (!in_array($opType, ['withdraw', 'deposit'], true)) $opType = 'withdraw';
+      $cAmt = round((float)($_POST['amount'] ?? 0), 2);
+      $cFee = round((float)($_POST['fee'] ?? 0), 2);
+      $cCust = trim((string)($_POST['customer'] ?? ''));
+      $cPhone = trim((string)($_POST['phone'] ?? ''));
+      $cDay = trim((string)($_POST['on_date'] ?? ''));
+      if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $cDay)) $cDay = $formDay;
+      $cNote = trim((string)($_POST['note'] ?? ''));
+      if ($cAmt <= 0) $errors[] = 'اكتب المبلغ.';
+      if ($cFee < 0) $errors[] = 'العمولة مينفعش تكون بالسالب.';
+      // سحب: العميل بياخد كاش من إيدك والمبلغ بيدخل المحفظة — إيداع: العكس
+      $dw = $opType === 'withdraw' ? $cAmt : -$cAmt;
+      $dc = $opType === 'withdraw' ? -$cAmt : $cAmt;
+      if (!$errors && ($curW + $dw) < -0.004) {
+        $errors[] = 'رصيد المحفظة مش كفاية: العملية محتاجة ' . money($cAmt) . ' والمتاح ' . money($curW) . '.';
+      }
+      if (!$errors && ($curC + $dc) < -0.004) {
+        $errors[] = 'النقدي اللي في إيدك مش كفاية: العملية محتاجة ' . money($cAmt) . ' والمتاح ' . money($curC) . '.';
+      }
+      if (!$errors) {
+        db()->prepare("INSERT INTO shop_cash (kind,optype,customer,phone,amount,fee,wdelta,cdelta,on_date,note) VALUES ('op',?,?,?,?,?,?,?,?,?)")
+          ->execute([$opType, ($cCust !== '' ? $cCust : null), ($cPhone !== '' ? $cPhone : null), $cAmt, $cFee, $dw, $dc, $cDay, ($cNote !== '' ? $cNote : null)]);
+        header('Location: ' . $self . '?ch=shop&kind=cash&m=' . substr($cDay, 0, 7) . '&cashsaved=1'); exit;
+      }
+    }
+  }
 }
 
 $edit = null;
@@ -274,9 +370,30 @@ if (!$isShop) {
       $rcDueTotal = round($rcDueTotal, 2);
     } catch (Throwable $e) {}
   }
+  // الكاش: رصيد المحفظة والنقدي الحالي + أرقام الشهر
+  $cashW = 0.0; $cashC = 0.0; $cashRows = [];
+  $cashMonth = ['n' => 0, 'wd' => 0.0, 'dp' => 0.0, 'fee' => 0.0];
+  try {
+    $cbRow = db()->query('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash')->fetch() ?: [];
+    $cashW = round((float)($cbRow['w'] ?? 0), 2);
+    $cashC = round((float)($cbRow['c'] ?? 0), 2);
+    $stC = db()->prepare('SELECT * FROM shop_cash WHERE on_date BETWEEN ? AND ? ORDER BY on_date DESC, id DESC LIMIT 400');
+    $stC->execute($mArgs); $cashRows = $stC->fetchAll();
+    foreach ($cashRows as $cr) {
+      if ((string)$cr['kind'] !== 'op') continue;
+      $cashMonth['n']++;
+      if ((string)$cr['optype'] === 'withdraw') $cashMonth['wd'] += (float)$cr['amount'];
+      else $cashMonth['dp'] += (float)$cr['amount'];
+      $cashMonth['fee'] += (float)$cr['fee'];
+    }
+    $cashMonth['wd'] = round($cashMonth['wd'], 2);
+    $cashMonth['dp'] = round($cashMonth['dp'], 2);
+    $cashMonth['fee'] = round($cashMonth['fee'], 2);
+  } catch (Throwable $e) {}
+  $cashTotal = round($cashW + $cashC, 2);
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
-  if ($kind !== 'exp') {
+  if ($kind !== 'exp' && $kind !== 'cash') {
     $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? AND sold_on BETWEEN ? AND ? GROUP BY name ORDER BY q DESC LIMIT 1', array_merge(['shop', $kind], $mArgs));
     $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? AND sold_on BETWEEN ? AND ? ORDER BY sold_on DESC, id DESC LIMIT 300');
     $rows->execute(array_merge(['shop', $kind], $mArgs)); $rows = $rows->fetchAll();
@@ -448,6 +565,13 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <div class="stat"><b><?= money($rcMonth['paid']) ?></b><span>المسدد من عمليات الشهر</span></div>
   <div class="stat"><b<?= $rcDueTotal > 0 ? ' style="color:#c02626"' : '' ?>><?= money($rcDueTotal) ?></b><span>اللي لسه عند الناس (كل الشهور)</span></div>
 </div>
+<p class="shop-row-label">الكاش — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>عمولات الشهر (ربح)</span></div>
+  <div class="stat"><b><?= money($cashW) ?></b><span>رصيد المحفظة</span></div>
+  <div class="stat"><b><?= money($cashC) ?></b><span>النقدي في إيدك</span></div>
+  <div class="stat"><b><?= money($cashTotal) ?></b><span>الإجمالي (محفظة + نقدي)</span></div>
+</div>
 <div class="panel" style="padding:12px 14px">
   <p class="shop-row-label" style="margin:0 0 8px">إجمالي كل الشهور</p>
   <div class="shop-row" style="margin:0">
@@ -475,6 +599,15 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
   <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
   <div class="stat"><b><?= (int)$fix['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+</div>
+
+<?php elseif ($kind === 'cash'): ?>
+<p class="shop-row-label">الكاش — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= (int)$cashMonth['n'] ?></b><span>عدد العمليات</span></div>
+  <div class="stat"><b><?= money($cashMonth['wd']) ?></b><span>إجمالي المسحوب</span></div>
+  <div class="stat"><b><?= money($cashMonth['dp']) ?></b><span>إجمالي المودع</span></div>
+  <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>إجمالي العمولات (الربح)</span></div>
 </div>
 
 <?php elseif ($kind === 'exp'): ?>
@@ -587,6 +720,133 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="rc_del">
             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+            <button class="btn sm">حذف</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($isShop && $kind === 'cash'): ?>
+<?php if (!empty($_GET['cashsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل العملية.</div><?php endif; ?>
+<?php if (!empty($_GET['cashdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف الحركة.</div><?php endif; ?>
+<?php if (!empty($_GET['cashadj'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تعديل الرصيد.</div><?php endif; ?>
+<?php if (!empty($_GET['cashset'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم ضبط الأرصدة.</div><?php endif; ?>
+<style>
+.cash-bal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.cash-bal{grid-template-columns:1fr}}
+.cash-bal .stat b{font-size:1.35rem}
+.cash-amt b{font-size:1.05rem}
+</style>
+
+<div class="panel">
+  <h2>أرصدة الكاش دلوقتي</h2>
+  <p class="muted small" style="margin:-6px 0 12px">دي الأرصدة الحالية (مش مرتبطة بالشهر اللي فوق) — بتتحرك لوحدها مع كل عملية سحب أو إيداع.</p>
+  <div class="cash-bal">
+    <div class="stat"><b><?= money($cashW) ?></b><span>رصيد المحفظة</span></div>
+    <div class="stat"><b><?= money($cashC) ?></b><span>النقدي في إيدك</span></div>
+    <div class="stat"><b><?= money($cashTotal) ?></b><span>الإجمالي (محفظة + نقدي)</span></div>
+  </div>
+  <p class="muted small" style="margin:12px 0 0">الكاش منفصل تمامًا عن المحل: مش داخل في صافي المحل ولا في الرصيد المرحّل ولا في مبيعات الإكسسوارات والشحن والمصروفات. العمولة هي ربحك لوحدها، ومش بتتضاف لأي رصيد.</p>
+</div>
+
+<div class="panel">
+  <h2>تسجيل عملية كاش</h2>
+  <p class="muted small" style="margin:-6px 0 12px"><b>سحب:</b> العميل بيسحب كاش منك — بتديله كاش من إيدك والمبلغ بيدخل المحفظة (المحفظة تزيد والنقدي يقل).<br><b>إيداع:</b> العميل بيدفعلك كاش وبتبعتهوله من المحفظة (النقدي يزيد والمحفظة تقل).</p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="cash_add">
+    <label>النوع
+      <select name="optype" id="cash-optype">
+        <option value="withdraw">سحب (العميل بياخد كاش)</option>
+        <option value="deposit">إيداع (العميل بيدفع كاش)</option>
+      </select>
+    </label>
+    <label>المبلغ (ج.م)<input type="number" step="0.01" min="0.01" name="amount" required placeholder="0"></label>
+    <label>العمولة (ج.م)<input type="number" step="0.01" min="0" name="fee" placeholder="0"></label>
+    <label>اسم العميل (اختياري)<input name="customer" placeholder="مثال: محمد من الشارع"></label>
+    <label>رقم الموبايل (اختياري)<input name="phone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+    <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
+    <label>ملاحظة (اختياري)<input name="note" placeholder="مثال: فودافون كاش"></label>
+    <div style="display:flex;align-items:end;gap:8px"><button class="btn primary">تسجيل العملية</button></div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>تعديل رصيد يدوي</h2>
+  <p class="muted small" style="margin:-6px 0 12px">لو حطيت فلوس في المحفظة من بره، أو خدت كاش من الإيد للجيب — سجّلها هنا بسببها. الحركة بتتسجل في الليستة تحت ومينفعش تنزل الرصيد تحت الصفر.</p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="cash_adj">
+    <label>على إيه
+      <select name="adj_where">
+        <option value="wallet">المحفظة</option>
+        <option value="cash">النقدي في إيدك</option>
+      </select>
+    </label>
+    <label>الاتجاه
+      <select name="adj_dir">
+        <option value="in">زيادة</option>
+        <option value="out">نقصان</option>
+      </select>
+    </label>
+    <label>المبلغ (ج.م)<input type="number" step="0.01" min="0.01" name="adj_amount" required placeholder="0"></label>
+    <label>السبب<input name="adj_reason" required placeholder="مثال: تحويل من بره"></label>
+    <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
+    <div style="display:flex;align-items:end;gap:8px"><button class="btn primary">تعديل الرصيد</button></div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>ضبط الأرصدة الافتتاحية</h2>
+  <p class="muted small" style="margin:-6px 0 12px">اكتب الرصيد اللي المفروض يكون دلوقتي في المحفظة وفي إيدك، والنظام يسجّل الفرق لوحده في الليستة.</p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="cash_set">
+    <label>رصيد المحفظة (ج.م)<input type="number" step="0.01" min="0" name="set_wallet" value="<?= esc(number_format($cashW, 2, '.', '')) ?>" required></label>
+    <label>النقدي في إيدك (ج.م)<input type="number" step="0.01" min="0" name="set_cash" value="<?= esc(number_format($cashC, 2, '.', '')) ?>" required></label>
+    <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
+    <div style="display:flex;align-items:end;gap:8px"><button class="btn">ضبط الأرصدة</button></div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>حركات الكاش — <?= esc($mLabelMonth) ?> (<?= count($cashRows) ?>)</h2>
+  <?php if (!$cashRows): ?>
+    <p class="muted">لسه مفيش حركات كاش في الشهر ده.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>التاريخ</th><th>النوع</th><th>العميل</th><th>المبلغ</th><th>العمولة</th><th>المحفظة</th><th>النقدي</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($cashRows as $cr):
+      $ck = (string)$cr['kind'];
+      $cw = (float)$cr['wdelta']; $cc = (float)$cr['cdelta'];
+      $fmt = function ($v) { return ($v > 0 ? '+' : ($v < 0 ? '−' : '')) . money(abs($v)); };
+      if ($ck === 'op') {
+        $tLabel = ((string)$cr['optype'] === 'withdraw') ? 'سحب' : 'إيداع';
+      } elseif ($ck === 'adj') {
+        $tLabel = 'تعديل رصيد';
+      } else {
+        $tLabel = 'ضبط الأرصدة';
+      }
+    ?>
+      <tr>
+        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($cr['on_date']))) ?></td>
+        <td data-label="النوع"><b><?= esc($tLabel) ?></b><?php if (!empty($cr['note'])): ?><div class="muted small"><?= esc($cr['note']) ?></div><?php endif; ?></td>
+        <td data-label="العميل"><?= !empty($cr['customer']) ? esc($cr['customer']) : '<span class="muted">—</span>' ?><?php if (!empty($cr['phone'])): ?><div class="muted small" dir="ltr"><?= esc($cr['phone']) ?></div><?php endif; ?></td>
+        <td data-label="المبلغ" class="cash-amt"><b><?= (float)$cr['amount'] > 0 ? money($cr['amount']) : '—' ?></b></td>
+        <td data-label="العمولة"><?= (float)$cr['fee'] > 0 ? '<b>' . money($cr['fee']) . '</b>' : '<span class="muted">—</span>' ?></td>
+        <td data-label="المحفظة"><?= abs($cw) > 0.004 ? '<b' . ($cw < 0 ? ' style="color:#c02626"' : '') . '>' . esc($fmt($cw)) . '</b>' : '<span class="muted">—</span>' ?></td>
+        <td data-label="النقدي"><?= abs($cc) > 0.004 ? '<b' . ($cc < 0 ? ' style="color:#c02626"' : '') . '>' . esc($fmt($cc)) . '</b>' : '<span class="muted">—</span>' ?></td>
+        <td style="white-space:nowrap">
+          <form method="post" style="display:inline" onsubmit="return confirm('تحذف الحركة دي؟ الأرصدة هتترجع زي ما كانت قبلها.')">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="cash_del">
+            <input type="hidden" name="id" value="<?= (int)$cr['id'] ?>">
             <button class="btn sm">حذف</button>
           </form>
         </td>
