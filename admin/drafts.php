@@ -128,6 +128,25 @@ if ($sel) { $sql .= ' AND d.category_id=?'; $args[] = (int)$sel['id']; }
 $sql .= ' ORDER BY d.id DESC';
 $qs = db()->prepare($sql); $qs->execute($args);
 $list = $qs->fetchAll();
+
+// مطابقة كل مسودة مع منتج منشور فعلاً بنفس الكود (أو نفس الاسم لو الكود فاضي)
+$dupOf = [];
+foreach ($list as $d) {
+  $dc = trim((string)($d['code'] ?? ''));
+  $pid = 0;
+  if ($dc !== '') {
+    $dq = db()->prepare('SELECT id FROM products WHERE TRIM(sku)=? ORDER BY id DESC LIMIT 1'); $dq->execute([$dc]); $pr = $dq->fetch();
+    if ($pr) $pid = (int)$pr['id'];
+  }
+  if (!$pid) {
+    $dn = trim((string)($d['title'] ?? ''));
+    if ($dn !== '') {
+      $dq = db()->prepare('SELECT id FROM products WHERE TRIM(name_ar)=? ORDER BY id DESC LIMIT 1'); $dq->execute([$dn]); $pr = $dq->fetch();
+      if ($pr) $pid = (int)$pr['id'];
+    }
+  }
+  if ($pid && $pid !== (int)($d['product_id'] ?? 0)) $dupOf[(int)$d['id']] = $pid;
+}
 $allCounts = db()->query("SELECT status, COUNT(*) n FROM product_drafts GROUP BY status")->fetchAll();
 $byStatus = []; foreach ($allCounts as $c) $byStatus[$c['status']] = (int)$c['n'];
 ?>
@@ -185,6 +204,12 @@ $stLink = function (string $k) use ($st, $cat) {
     </div>
   <?php endif; ?>
 
+  <?php if (!empty($dupOf)): ?>
+  <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00">
+    <b><?= count($dupOf) ?></b> مسودة في القائمة دي منتجها منشور بالفعل في المتجر — كل واحدة عليها تنبيه بلينك المنتج.
+  </div>
+  <?php endif; ?>
+
   <div class="row-actions" style="margin:0 0 14px">
     <form method="post" style="margin:0">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -198,8 +223,16 @@ $stLink = function (string $k) use ($st, $cat) {
   <?php if (!$list): ?>
     <p class="muted">مفيش مسودات <?= esc($stLabel[$st]) ?> في القسم ده حاليًا.</p>
   <?php else: ?>
-    <?php foreach ($list as $d): $imgs = json_decode((string)$d['images'], true) ?: []; $isPub = $d['status'] === 'approved'; ?>
-      <div class="panel" style="background:<?= $isPub ? '#f3f8f4' : '#faf8f4' ?>">
+    <?php foreach ($list as $d): $imgs = json_decode((string)$d['images'], true) ?: []; $isPub = $d['status'] === 'approved'; $dupPid = $dupOf[(int)$d['id']] ?? 0; ?>
+      <div class="panel" style="background:<?= $isPub ? '#f3f8f4' : ($dupPid ? '#fdf6e9' : '#faf8f4') ?>">
+        <?php if ($dupPid): ?>
+          <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00;margin:0 0 10px">
+            <b>⚠️ المنتج ده منشور بالفعل في المتجر.</b>
+            <a class="ulink" href="products.php?edit=<?= $dupPid ?>">افتح المنتج رقم <?= $dupPid ?> في الأدمن</a> ·
+            <a class="ulink" href="../product.php?id=<?= $dupPid ?>" target="_blank" rel="noopener">شوفه في المتجر</a>
+            <span class="muted small" style="display:block;margin-top:4px">ده تنبيه بس — مفيش حاجة بتتحذف أو بتتشال من المتجر.</span>
+          </div>
+        <?php endif; ?>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <?php if ($isPub): ?>
