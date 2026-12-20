@@ -239,7 +239,7 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $months, $mLabe
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 <style>
 .month-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 14px}
-.month-bar label{display:flex;align-items:center;gap:8px;font-weight:700;flex:1 1 220px;min-width:0}
+.month-bar label{display:flex;align-items:center;gap:8px;font-weight:700;flex:0 1 300px;min-width:0}
 .month-bar select{flex:1 1 auto;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
 .month-bar .month-nav{display:flex;gap:8px;flex:0 0 auto}
 .month-bar .btn{white-space:nowrap;text-decoration:none;line-height:1.6}
@@ -254,6 +254,7 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $months, $mLabe
 <?php if (!$isShop): ?>
 <p class="muted small">كل بيعة في المتجر (الموقع) بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المحل ومش بتلمس مخزون الموقع.</p>
 <?php $monthBar(); ?>
+<p class="muted small" style="margin:-6px 0 10px">كل الأرقام اللي تحت لشهر <b><?= esc($mLabelMonth) ?></b> — وإجمالي كل الشهور في الصندوق اللي تحتهم.</p>
 <div class="stats">
   <div class="stat"><b><?= money($mon['rev']) ?></b><span>بيع الشهر</span></div>
   <div class="stat"><b><?= money($mon['cost']) ?></b><span>شرا الشهر</span></div>
