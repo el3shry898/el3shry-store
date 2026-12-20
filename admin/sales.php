@@ -206,19 +206,30 @@ if (!$isShop) {
 </div>
 <?php else: ?>
 <p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. الإكسسوارات والصيانة كل واحد ليه بيعاته وأرقامه، وتحتهم إجمالي المحل، وصافي المحل = الربح ناقص المصروفات (لو المصروفات أكتر من الربح بيظهر بالسالب وباللون الأحمر).</p>
-<div class="stats">
+<style>
+.shop-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
+.shop-row-label{margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem}
+@media (max-width:820px){.shop-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<p class="shop-row-label">الإكسسوارات</p>
+<div class="shop-row">
   <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
   <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
-  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
-  <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
-  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-  <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل بعد المصروفات</span></div>
-</div>
-<div class="stats">
   <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
+</div>
+<p class="shop-row-label">الصيانة</p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
+  <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
   <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
   <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>إجمالي الربح</span></div>
+</div>
+<p class="shop-row-label">المصروفات</p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
   <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
+  <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل بعد المصروفات</span></div>
   <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل الشهر ده</span></div>
 </div>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
@@ -301,10 +312,11 @@ if (!$isShop) {
 <div class="panel">
   <h2>المصروفات (<?= count($expRows) ?>)</h2>
   <p class="muted small" style="margin:-6px 0 12px">اكتب مصاريف المحل: إيجار، كهربا، قطع غيار، أي حاجة بتدفعها. إجمالي المصروفات وصافي المحل فوق بيتحسبوا منها على طول.</p>
-  <div class="stats">
+  <div class="shop-row">
     <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
     <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
     <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل بعد المصروفات</span></div>
+    <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل الشهر ده</span></div>
   </div>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
