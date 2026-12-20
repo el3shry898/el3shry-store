@@ -37,6 +37,13 @@ function restore_cols(string $t): array {
   catch (Throwable $e) { return []; }
   return array_map(function ($r) { return (string)$r['Field']; }, $rows);
 }
+function restore_preview_from(array $p): ?array {
+  if (empty($p['path']) || !is_file($p['path'])) return null;
+  $d = restore_read($p['path']);
+  if (!$d) return null;
+  return ['name' => (string)$p['name'], 'created' => (string)($p['created'] ?? ''), 'size' => (int)filesize($p['path']), 'plan' => restore_plan(restore_tables($d))];
+}
+
 function restore_count(string $t): int {
   try { return (int)db()->query("SELECT COUNT(*) c FROM `$t`")->fetch()['c']; }
   catch (Throwable $e) { return -1; }
@@ -91,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
   $word = trim((string)($_POST['word'] ?? ''));
   if (!$pending || !is_file($pending['path'])) { $err = 'مفيش نسخة محددة. ارفع الملف أو اختار نسخة الأول.'; }
   elseif (hash_file('sha256', $pending['path']) !== $pending['sha']) { $err = 'الملف اتغير بعد المعاينة. اعمل معاينة تاني.'; }
-  elseif ($word !== 'رجوع') { $err = 'لازم تكتب كلمة «رجوع» بالظبط في خانة التأكيد.'; }
+  elseif ($word !== 'رجوع') { $err = 'لازم تكتب كلمة «رجوع» بالظبط في خانة التأكيد.'; if ($pending) $preview = restore_preview_from($pending); }
   else {
     $d = restore_read($pending['path']);
     $tables = $d ? restore_tables($d) : [];
@@ -135,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
         if ($pdo->inTransaction()) $pdo->rollBack();
         $err = 'حصل خطأ في النص، ومفيش أي حاجة اتغيرت. النسخة الأوتوماتيك اتعملت: ' . $snap['file'];
       }
+      if ($err !== '' && $pending) $preview = restore_preview_from($pending);
     }
   }
 }
