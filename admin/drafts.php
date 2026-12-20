@@ -86,6 +86,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: drafts.php?deleted=1' . $back); exit;
   }
 
+  if (($action === 'delall_preview' || $action === 'delall_do') && $st !== 'draft') {
+    // الحذف بالجملة متاح في تاب "قيد الانتظار" بس
+    header('Location: drafts.php?st=' . rawurlencode($st) . ($cat !== '' ? '&cat=' . rawurlencode($cat) : '')); exit;
+  }
   if ($action === 'delall_preview' || $action === 'delall_do') {
     $selId = 0;
     if ($cat !== '') {
@@ -184,6 +188,13 @@ $stLink = function (string $k) use ($st, $cat) {
     <?php endforeach; ?>
   </div>
 
+  <?php if (!empty($dupOf)): ?>
+  <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00">
+    <b><?= count($dupOf) ?></b> مسودة في القائمة دي منتجها منشور بالفعل في المتجر — كل واحدة عليها تنبيه بلينك المنتج.
+  </div>
+  <?php endif; ?>
+
+  <?php if ($st === 'draft'): ?>
   <?php if (isset($_GET['delpreview'])): $dn = (int)$_GET['delpreview']; ?>
     <div class="panel" style="background:#fdf3f3;border-color:#f0c0c0">
       <h3 style="margin:0 0 6px">تأكيد حذف <?= $dn ?> مسودة</h3>
@@ -204,12 +215,6 @@ $stLink = function (string $k) use ($st, $cat) {
     </div>
   <?php endif; ?>
 
-  <?php if (!empty($dupOf)): ?>
-  <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00">
-    <b><?= count($dupOf) ?></b> مسودة في القائمة دي منتجها منشور بالفعل في المتجر — كل واحدة عليها تنبيه بلينك المنتج.
-  </div>
-  <?php endif; ?>
-
   <div class="row-actions" style="margin:0 0 14px">
     <form method="post" style="margin:0">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -219,6 +224,7 @@ $stLink = function (string $k) use ($st, $cat) {
       <button class="btn sm danger" <?= $list ? '' : 'disabled' ?>>حذف الكل في التاب ده (<?= count($list) ?>)</button>
     </form>
   </div>
+  <?php endif; ?>
 
   <?php if (!$list): ?>
     <p class="muted">مفيش مسودات <?= esc($stLabel[$st]) ?> في القسم ده حاليًا.</p>
