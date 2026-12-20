@@ -7,7 +7,7 @@ function backup_dir(): string {
   return $d;
 }
 function backup_tables(): array {
-  return ['orders', 'order_items', 'order_events', 'products', 'product_images', 'categories', 'settings', 'shipping_fees', 'return_requests'];
+  return ['orders', 'order_items', 'order_events', 'products', 'product_images', 'product_categories', 'product_drafts', 'categories', 'settings', 'shipping_fees', 'return_requests'];
 }
 function backup_run(): array {
   $dir = backup_dir();
