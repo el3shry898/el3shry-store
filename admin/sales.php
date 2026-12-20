@@ -43,7 +43,12 @@ try {
 
 // الشهور: كل شهر ليه أرقامه، والافتراضي الشهر الحالي
 $curMonth = date('Y-m');
-$month = (string)($_GET['m'] ?? $curMonth);
+$month = (string)($_GET['m'] ?? '');
+// اختيار شهر وسنة على طول: mo=1..12 و y=2026
+if ($month === '') {
+  $qy = (int)($_GET['y'] ?? 0); $qm = (int)($_GET['mo'] ?? 0);
+  if ($qy >= 2000 && $qy <= 2100 && $qm >= 1 && $qm <= 12) $month = sprintf('%04d-%02d', $qy, $qm);
+}
 if (!preg_match('/^\d{4}-\d{2}$/', $month)) $month = $curMonth;
 $mStart = $month . '-01';
 $mEnd = date('Y-m-t', strtotime($mStart));
@@ -61,6 +66,12 @@ try {
 $months[$curMonth] = true; $months[$month] = true;
 $months = array_keys($months);
 rsort($months);
+// سنين ليستة الاختيار: من أول سنة فيها بيانات (أو السنة اللي فاتت) لحد السنة الحالية
+$curYear = (int)date('Y');
+$yearsFrom = $curYear - 1;
+foreach ($months as $mm) { $yy = (int)substr($mm, 0, 4); if ($yy > 0 && $yy < $yearsFrom) $yearsFrom = $yy; }
+$selYear = (int)substr($month, 0, 4);
+$selMon = (int)substr($month, 5, 2);
 $mLabelMonth = $mLabel($month);
 $prevM = date('Y-m', strtotime($mStart . ' -1 month'));
 $nextM = date('Y-m', strtotime($mStart . ' +1 month'));
@@ -215,19 +226,27 @@ if (!$isShop) {
   } catch (Throwable $e) {}
 }
 
-$monthBar = function () use ($self, $ch, $kind, $isShop, $month, $months, $mLabel, $prevM, $nextM) {
+$monthBar = function () use ($self, $ch, $kind, $isShop, $month, $curMonth, $months, $mLabel, $prevM, $nextM, $AR_MONTHS, $yearsFrom, $curYear, $selYear, $selMon) {
   $base = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '');
   echo '<form method="get" class="month-bar">';
   echo '<input type="hidden" name="ch" value="' . esc($ch) . '">';
   if ($isShop) echo '<input type="hidden" name="kind" value="' . esc($kind) . '">';
-  echo '<label>الشهر<select name="m" onchange="this.form.submit()">';
-  foreach ($months as $mm) {
-    echo '<option value="' . esc($mm) . '"' . ($mm === $month ? ' selected' : '') . '>' . esc($mLabel($mm)) . '</option>';
+  echo '<div class="m-pick">';
+  echo '<label>الشهر<select name="mo" onchange="this.form.submit()">';
+  for ($i = 1; $i <= 12; $i++) {
+    echo '<option value="' . $i . '"' . ($i === $selMon ? ' selected' : '') . '>' . esc($AR_MONTHS[$i]) . '</option>';
   }
   echo '</select></label>';
+  echo '<label>السنة<select name="y" onchange="this.form.submit()">';
+  for ($yy = $curYear; $yy >= $yearsFrom; $yy--) {
+    echo '<option value="' . $yy . '"' . ($yy === $selYear ? ' selected' : '') . '>' . $yy . '</option>';
+  }
+  echo '</select></label>';
+  echo '</div>';
   echo '<div class="month-nav">';
   if ($prevM !== '') echo '<a class="btn" href="' . esc($base . '&m=' . $prevM) . '">← الشهر اللي فات</a>';
   if ($nextM !== '') echo '<a class="btn" href="' . esc($base . '&m=' . $nextM) . '">الشهر اللي جاي →</a>';
+  echo '<a class="btn' . ($month === $curMonth ? ' primary' : '') . '" href="' . esc($base . '&m=' . $curMonth) . '">الشهر الحالي</a>';
   echo '</div>';
   echo '</form>';
 };
@@ -239,15 +258,18 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $months, $mLabe
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 <style>
 .month-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 14px}
-.month-bar label{display:flex;align-items:center;gap:8px;font-weight:700;flex:0 1 300px;min-width:0}
+.month-bar .m-pick{display:flex;gap:8px;align-items:center;flex:0 1 auto;min-width:0}
+.month-bar label{display:flex;align-items:center;gap:8px;font-weight:700;flex:0 1 190px;min-width:0}
 .month-bar select{flex:1 1 auto;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
 .month-bar .month-nav{display:flex;gap:8px;flex:0 0 auto}
 .month-bar .btn{white-space:nowrap;text-decoration:none;line-height:1.6}
 @media (max-width:640px){
   .month-bar{flex-direction:column;align-items:stretch;padding:12px}
-  .month-bar label{flex:1 1 auto;flex-direction:column;align-items:stretch;gap:6px}
-  .month-bar .month-nav{display:flex}
+  .month-bar .m-pick{display:flex;gap:8px}
+  .month-bar .m-pick label{flex:1 1 0;min-width:0;flex-direction:column;align-items:stretch;gap:6px}
+  .month-bar .month-nav{display:flex;flex-wrap:wrap}
   .month-bar .month-nav .btn{flex:1 1 0;text-align:center;padding:10px 8px;font-size:.9rem}
+  .month-bar .month-nav .btn:last-child{flex:1 1 100%}
 }
 </style>
 
