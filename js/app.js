@@ -37,11 +37,10 @@ document.addEventListener('click', function (e) {
   input.focus();
 });
 
-// زرار الطلب: انسخ رسالة الطلب بس (من غير ما يفتح أي واتساب)
+// زرار الطلب: انسخ الرسالة وافتح شات واتساب على رقم العميل (الرسالة جاهزة في الشات)
 document.addEventListener('click', async function (e) {
   const b = e.target.closest('.wa-copy-open');
   if (!b) return;
-  e.preventDefault();
   const msg = b.getAttribute('data-msg') || '';
   let ok = false;
   try { await navigator.clipboard.writeText(msg); ok = true; } catch (_) {}

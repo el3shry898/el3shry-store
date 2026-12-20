@@ -228,9 +228,9 @@ if ($order):
     <?php $custDigits = preg_replace('/\D/', '', (string)$order['phone']); $custWa = $custDigits !== '' ? wa_intl((string)$order['phone']) : ''; ?>
     <?php if ($custWa !== ''): ?>
     <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px">
-      <button type="button" class="btn primary wa-copy-open" data-msg="<?= esc($wa) ?>">انسخ رسالة الطلب</button>
+      <a class="btn primary wa-copy-open" target="_blank" rel="noopener" data-msg="<?= esc($wa) ?>" href="<?= esc('https://wa.me/' . $custWa . '?text=' . rawurlencode($wa)) ?>">افتح شات العميل والرسالة جاهزة</a>
       <span class="muted small">رقم العميل على واتساب: <b dir="ltr" style="letter-spacing:.5px"><?= esc($custWa) ?></b></span>
-      <span class="muted small wa-note" style="display:none;flex-basis:100%;color:#1f7a45;font-weight:700">تم نسخ الرسالة ✓ — افتح واتساب عندك والصقها في شات العميل</span>
+      <span class="muted small wa-note" style="display:none;flex-basis:100%;color:#1f7a45;font-weight:700">تم نسخ الرسالة ✓ — الشات بيفتح والرسالة جواه، دوس إرسال</span>
     </p>
     <details class="wa-msg" style="margin:0 0 10px">
       <summary class="muted small">شوف الرسالة اللي بتتنسخ</summary>
