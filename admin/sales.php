@@ -2,7 +2,7 @@
 $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
-$kind = $isShop ? (string)($_GET['kind'] ?? 'acc') : '';
+$kind = $isShop ? (string)($_GET['kind'] ?? 'ovw') : '';
 if ($isShop && !in_array($kind, ['ovw', 'acc', 'fix', 'exp', 'ship'], true)) $kind = 'ovw';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
