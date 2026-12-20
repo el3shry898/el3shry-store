@@ -119,7 +119,7 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
   </aside>
   <main class="admin-main">
     <h1 class="page-title"><?= esc($title) ?></h1>
-    <?php if (!admin_can_edit()): ?>
+    <?php if (!admin_can_edit_here()): ?>
     <div class="alert" style="background:#fff8e6;border-color:#f0dca8;color:#7a5a10"><b>حسابك للمشاهدة بس.</b> تقدر تشوف الصفحات والأرقام والطلبات، بس مش تقدر تحفظ أو تعدّل أو تحذف.</div>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
