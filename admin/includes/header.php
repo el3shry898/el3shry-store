@@ -153,3 +153,27 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
     });
     </script>
     <?php endif; ?>
+
+<?php
+// علامة مائية على كل صفحات الإدارة — عشان أي سكرين شوت يبان منه مين اللي خده وامتى
+$wmName = (string)(admin_user()['name'] ?? '');
+$wmUser = (string)(admin_user()['username'] ?? '');
+$wmWhen = date('d/m/Y H:i');
+$wmLine = $wmName . ($wmUser !== '' ? ' (@' . $wmUser . ')' : '') . ' — ' . $wmWhen;
+$wmTiles = '';
+for ($i = 0; $i < 60; $i++) {
+  $wmTiles .= '<span class="wm-t"><b>el3shry_store</b><i>' . esc($wmLine) . '</i></span>';
+}
+?>
+<div class="wm" aria-hidden="true"><?= $wmTiles ?></div>
+<style>
+.wm{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden;display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(220px,1fr));grid-auto-rows:118px;
+    align-content:start;justify-items:center;align-items:center}
+.wm-t{transform:rotate(-22deg);text-align:center;line-height:1.4;white-space:nowrap;
+      color:rgba(31,26,18,.085);font-family:Cairo,system-ui,sans-serif;font-weight:800;
+      -webkit-user-select:none;user-select:none;pointer-events:none}
+.wm-t b{display:block;font-size:17px;letter-spacing:.4px}
+.wm-t i{display:block;font-size:10px;font-style:normal;font-weight:600;color:rgba(31,26,18,.07)}
+@media print{.wm{position:fixed;inset:0;z-index:9000}}
+</style>
