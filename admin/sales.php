@@ -62,7 +62,7 @@ $best = $one('SELECT name, SUM(qty) q, SUM(sell_price*qty) rev FROM sales WHERE 
 $rows = db()->prepare('SELECT * FROM sales WHERE channel=? ORDER BY sold_on DESC, id DESC LIMIT 300');
 $rows->execute([$ch]);
 $rows = $rows->fetchAll();
-$prods = db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
+$prods = $isShop ? [] : db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
   (SELECT d.source_price FROM product_drafts d WHERE d.product_id=p.id AND d.source_price IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS buy
   FROM products p ORDER BY p.id DESC')->fetchAll();
 $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? ORDER BY id DESC LIMIT 400');
@@ -104,11 +104,12 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
 
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.</p>
+  <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — لو بعته قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="<?= $edit ? 'save' : 'add' ?>">
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
+    <?php if (!$isShop): ?>
     <label>المنتج من القائمة (اختياري)
       <select id="pf-pick">
         <option value="">— اكتب الاسم تحت —</option>
@@ -117,6 +118,7 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
         <?php endforeach; ?>
       </select>
     </label>
+    <?php endif; ?>
     <label>اسم المنتج<input name="name" id="pf-name" list="pf-names" value="<?= esc($edit['name'] ?? '') ?>" required placeholder="مثال: برفان تركي 50 مل"><datalist id="pf-names"><?php foreach ($known as $k): ?><option value="<?= esc($k['name']) ?>"></option><?php endforeach; ?></datalist></label>
     <input type="hidden" name="product_id" id="pf-pid" value="<?= (int)($edit['product_id'] ?? 0) ?>">
     <label>سعر الشرا (ج.م)<input type="number" step="0.01" min="0" name="buy_price" id="pf-buy" value="<?= esc($edit['buy_price'] ?? '') ?>" placeholder="0"></label>
@@ -168,7 +170,6 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
 <script>
 (function () {
   var pick = document.getElementById('pf-pick');
-  if (!pick) return;
   var KNOWN = <?= json_encode($knownJs, JSON_UNESCAPED_UNICODE) ?>;
   var nameEl = document.getElementById('pf-name');
   function fillFromName() {
@@ -179,6 +180,7 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
     if (!sellEl.value) sellEl.value = Number(KNOWN[k][1]).toFixed(2);
   }
   if (nameEl) { nameEl.addEventListener('change', fillFromName); nameEl.addEventListener('blur', fillFromName); }
+  if (!pick) return;
   pick.addEventListener('change', function () {
     var o = pick.options[pick.selectedIndex];
     if (!o || !o.value) { document.getElementById('pf-pid').value = '0'; return; }
