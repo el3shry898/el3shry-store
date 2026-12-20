@@ -2,6 +2,8 @@
 $active = 'orders'; $title = 'الطلبات';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
+// حساب «مشاهدة بس» على الطلبات: الموبايل والعنوان بيتقصّوا من السيرفر (الرقم الكامل مبيوصلش للصفحة)
+$custMasked = admin_view_only_here();
 
 function order_photo(array $f, array &$errors): ?string {
   if (($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) { $errors[] = 'اختار صورة الأول.'; return null; }
@@ -182,12 +184,19 @@ if ($order):
     <?php endif; ?>
     <table class="table">
       <tr><th>العميل</th><td><?= esc($order['name']) ?></td></tr>
-      <tr><th>الموبايل</th><td><a class="ulink" href="tel:<?= esc($order['phone']) ?>"><?= esc($order['phone']) ?></a> · <a class="ulink" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($order['phone'])) ?>?text=<?= rawurlencode($wa) ?>">واتساب</a></td></tr>
+      <tr><th>الموبايل</th><td>
+        <?php if ($custMasked): ?>
+          <b dir="ltr" style="letter-spacing:.5px"><?= esc(mask_phone((string)$order['phone'])) ?></b>
+          <div class="muted small">الرقم الكامل متاح للتعديل الكامل بس</div>
+        <?php else: ?>
+          <a class="ulink" href="tel:<?= esc($order['phone']) ?>"><?= esc($order['phone']) ?></a> · <a class="ulink" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($order['phone'])) ?>?text=<?= rawurlencode($wa) ?>">واتساب</a>
+        <?php endif; ?>
+      </td></tr>
       <?php if (!empty($order['phone2'])): ?>
-      <tr><th>موبايل تاني</th><td><a class="ulink" href="tel:<?= esc($order['phone2']) ?>"><?= esc($order['phone2']) ?></a></td></tr>
+      <tr><th>موبايل تاني</th><td><?php if ($custMasked): ?><b dir="ltr" style="letter-spacing:.5px"><?= esc(mask_phone((string)$order['phone2'])) ?></b><?php else: ?><a class="ulink" href="tel:<?= esc($order['phone2']) ?>"><?= esc($order['phone2']) ?></a><?php endif; ?></td></tr>
       <?php endif; ?>
       <tr><th>المحافظة</th><td><?= esc(gov_name($order['governorate'])) ?></td></tr>
-      <tr><th>العنوان</th><td><?= esc($order['address']) ?></td></tr>
+      <tr><th>العنوان</th><td><?= $custMasked ? esc(mask_address((string)$order['address'])) . ' <span class="muted small">(العنوان الكامل للتعديل الكامل بس)</span>' : esc($order['address']) ?></td></tr>
       <tr><th>تفاصيل زيادة</th><td><b><?= $order['extra'] ? nl2br(esc($order['extra'])) : '—' ?></b></td></tr>
       <tr><th>ملاحظات</th><td><?= esc($order['note'] ?: '—') ?></td></tr>
       <tr><th>الشحن</th><td><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني' ?></td></tr>
@@ -203,6 +212,9 @@ if ($order):
         <?php else: ?><b>0.00</b> <span class="muted small" style="color:#a3522b">— مفيش مقدم مسجل على الطلب ده، فمحتسبش أي مبلغ مستلم</span><?php endif; ?>
       </td></tr>
       <tr><th>واتساب</th><td>
+        <?php if ($custMasked): ?>
+          <span class="muted small">إرسال واتساب للعميل متاح للتعديل الكامل بس.</span>
+        <?php else: ?>
         <?php
           $waphone = wa_intl($order['phone']);
           $itemsTxt = [];
@@ -228,6 +240,7 @@ if ($order):
           </div>
           <p class="muted small" style="margin:8px 0 0">بيفتح واتساب على <?= esc($waphone) ?>. مفيش أي رسالة بتتبعت لوحدها.</p>
         </details>
+        <?php endif; ?>
       </td></tr>
 
       <?php if ($order['pay_method'] === 'cod' && (float)$order['deposit'] > 0): ?>
@@ -271,7 +284,7 @@ if ($order):
     </table>
     <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
     <?php $custDigits = preg_replace('/\D/', '', (string)$order['phone']); $custWa = $custDigits !== '' ? wa_intl((string)$order['phone']) : ''; ?>
-    <?php if ($custWa !== ''): ?>
+    <?php if ($custWa !== '' && !$custMasked): ?>
     <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px">
       <a class="btn primary wa-copy-open" target="_blank" rel="noopener" data-msg="<?= esc($wa) ?>" href="<?= esc('https://wa.me/' . $custWa . '?text=' . rawurlencode($wa)) ?>">افتح شات العميل والرسالة جاهزة</a>
       <span class="muted small">رقم العميل على واتساب: <b dir="ltr" style="letter-spacing:.5px"><?= esc($custWa) ?></b></span>
@@ -316,12 +329,19 @@ if ($order):
       return true;
     }
     </script>
+    <?php if ($custMasked): ?>
+    <div class="note-box" style="margin-top:12px">
+      <b>إشعار العميل على واتساب</b>
+      <p style="margin:6px 0 0" class="muted small">إشعار واتساب للعميل متاح للحسابات اللي عندها «تعديل كامل» على الطلبات بس.</p>
+    </div>
+    <?php else: ?>
     <div class="note-box" style="margin-top:12px">
       <b>إشعار العميل على واتساب</b>
       <p style="margin:6px 0 10px">بعد ما تغيّر الحالة، ابعت للعميل رسالة واتساب فيها رقم الطلب والحالة الجديدة ولينك التتبع. الرسالة بتتبعت من واتساب بتاعك.</p>
       <a class="btn primary" target="_blank" rel="noopener" href="<?= esc($notifyLink) ?>">إشعار العميل على واتساب</a>
       <p class="muted small" style="margin:8px 0 0"><?= esc(status_label($cur)) ?> · <?= esc($order['phone']) ?> → <?= esc(wa_intl($order['phone'])) ?></p>
     </div>
+    <?php endif; ?>
     <form method="post" class="inline" onsubmit="return confirm('متأكد من حذف الطلب؟')">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
       <input type="hidden" name="action" value="del">
@@ -409,7 +429,7 @@ if ($order):
         <?php foreach ($pendRows as $o): ?>
           <tr>
             <td data-label="رقم الطلب"><?= esc($o['code']) ?><div class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></div></td>
-            <td data-label="العميل"><?= esc($o['name']) ?><div class="muted small"><?= esc($o['phone']) ?> · <?= esc(gov_name($o['governorate'])) ?></div></td>
+            <td data-label="العميل"><?= esc($o['name']) ?><div class="muted small"><?= esc($custMasked ? mask_phone((string)$o['phone']) : (string)$o['phone']) ?> · <?= esc(gov_name($o['governorate'])) ?></div></td>
             <td data-label="الخلطة">
               <?php foreach (($pendItems[(int)$o['id']] ?? []) as $pi): ?>
                 <div><b><?= esc($pi['name']) ?></b><?php if (!empty($pi['note'])): ?><div class="muted small"><?= esc($pi['note']) ?></div><?php endif; ?></div>
@@ -453,7 +473,7 @@ if ($order):
         <tr>
           <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($o['refused'])): ?><br><span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></td>
           <td data-label="العميل"><?= esc($o['name']) ?></td>
-          <td data-label="الموبايل"><?= esc($o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($o['phone2']) ?></span><?php endif; ?></td>
+          <td data-label="الموبايل"><?= esc($custMasked ? mask_phone((string)$o['phone']) : (string)$o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($custMasked ? mask_phone((string)$o['phone2']) : (string)$o['phone2']) ?></span><?php endif; ?></td>
           <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>
           <td data-label="المحافظة"><?= esc(gov_name($o['governorate'])) ?></td>
           <td data-label="الإجمالي"><?= money($o['total']) ?></td>
@@ -462,8 +482,9 @@ if ($order):
           <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span><?php $ocr = cancel_reason_text($o); if ($o['status'] === 'cancelled' && $ocr !== ''): ?><br><span class="muted small">سبب الإلغاء: <?= esc($ocr) ?></span><?php endif; ?></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
           <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
-            <?php $oDigits = preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
-            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a></td>
+            <?php if ($custMasked): ?><span class="muted small">واتساب للتعديل الكامل بس</span><?php endif; ?>
+            <?php $oDigits = $custMasked ? '' : preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
+            <?php if (!$custMasked): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

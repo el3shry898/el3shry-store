@@ -648,7 +648,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     <tbody>
     <?php foreach ($rcDebts as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
       <tr>
-        <td data-label="العميل"><b><?= esc($r['customer']) ?></b><?php if (!empty($r['phone'])): ?><div class="muted small" dir="ltr"><?= esc($r['phone']) ?></div><?php endif; ?></td>
+        <td data-label="العميل"><b><?= esc($r['customer']) ?></b><?php if (!empty($r['phone'])): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone((string)$r['phone']) : (string)$r['phone']) ?></div><?php endif; ?></td>
         <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?></td>
         <td data-label="النوع"><?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?></td>
         <td data-label="المبلغ"><?= money($r['amount']) ?></td>
@@ -837,7 +837,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
       <tr>
         <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($cr['on_date']))) ?></td>
         <td data-label="النوع"><b><?= esc($tLabel) ?></b><?php if (!empty($cr['note'])): ?><div class="muted small"><?= esc($cr['note']) ?></div><?php endif; ?></td>
-        <td data-label="العميل"><?= !empty($cr['customer']) ? esc($cr['customer']) : '<span class="muted">—</span>' ?><?php if (!empty($cr['phone'])): ?><div class="muted small" dir="ltr"><?= esc($cr['phone']) ?></div><?php endif; ?></td>
+        <td data-label="العميل"><?= !empty($cr['customer']) ? esc($cr['customer']) : '<span class="muted">—</span>' ?><?php if (!empty($cr['phone'])): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone((string)$cr['phone']) : (string)$cr['phone']) ?></div><?php endif; ?></td>
         <td data-label="المبلغ" class="cash-amt"><b><?= (float)$cr['amount'] > 0 ? money($cr['amount']) : '—' ?></b></td>
         <td data-label="العمولة"><?= (float)$cr['fee'] > 0 ? '<b>' . money($cr['fee']) . '</b>' : '<span class="muted">—</span>' ?></td>
         <td data-label="المحفظة"><?= abs($cw) > 0.004 ? '<b' . ($cw < 0 ? ' style="color:#c02626"' : '') . '>' . esc($fmt($cw)) . '</b>' : '<span class="muted">—</span>' ?></td>

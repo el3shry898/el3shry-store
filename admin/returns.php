@@ -59,6 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'del')
 }
 
 $rows = db()->query('SELECT * FROM return_requests ORDER BY id DESC')->fetchAll();
+// حساب «مشاهدة بس»: موبايل العميل مقصوص من السيرفر
+$custMasked = admin_view_only_here();
 require __DIR__ . '/includes/header.php';
 ?>
 <?php if (!$rows): ?>
@@ -67,7 +69,7 @@ require __DIR__ . '/includes/header.php';
   <?php foreach ($rows as $r): $imgs = json_decode(($r['images'] ?? '[]') ?: '[]', true) ?: []; $cur = $r['status']; ?>
   <div class="panel">
     <h2 style="margin:0 0 6px">طلب استبدال <?= esc($r['req_no']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(ret_status_label($cur)) ?></span></h2>
-    <p class="muted small" style="margin:0 0 8px"><?= esc(fmt_dt($r['created_at'])) ?> · طلب <a class="ulink" href="orders.php?id=<?= (int)$r['order_id'] ?>"><?= esc($r['code']) ?></a> · <?= esc($r['name']) ?> · <a class="ulink" href="tel:<?= esc($r['phone']) ?>"><?= esc($r['phone']) ?></a></p>
+    <p class="muted small" style="margin:0 0 8px"><?= esc(fmt_dt($r['created_at'])) ?> · طلب <a class="ulink" href="orders.php?id=<?= (int)$r['order_id'] ?>"><?= esc($r['code']) ?></a> · <?= esc($r['name']) ?> · <?php if ($custMasked): ?><b dir="ltr" style="letter-spacing:.5px"><?= esc(mask_phone((string)$r['phone'])) ?></b> <span class="muted small">(الرقم الكامل للتعديل الكامل بس)</span><?php else: ?><a class="ulink" href="tel:<?= esc($r['phone']) ?>"><?= esc($r['phone']) ?></a><?php endif; ?></p>
 
     <table class="table">
       <tr><th>القطعة اللي بترجع</th><td><?= esc($r['product']) ?></td></tr>
@@ -102,6 +104,9 @@ require __DIR__ . '/includes/header.php';
       <button class="btn">حفظ الحالة</button>
     </form>
 
+    <?php if ($custMasked): ?>
+    <p class="muted small" style="margin:12px 0 0">إرسال واتساب للعميل متاح للحسابات اللي عندها «تعديل كامل» على الطلبات بس.</p>
+    <?php else: ?>
     <?php
       $waPhone = wa_intl($r['phone']);
       $waMsgs = [
@@ -120,6 +125,7 @@ require __DIR__ . '/includes/header.php';
       </div>
       <p class="muted small" style="margin:8px 0 0">بيفتح واتساب على <?= esc($waPhone) ?>. مفيش أي رسالة بتتبعت لوحدها.</p>
     </details>
+    <?php endif; ?>
 
     <form method="post" style="margin-top:12px" onsubmit="return confirm('متأكد من حذف طلب الاستبدال؟')">
       <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="del"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">

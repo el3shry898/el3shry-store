@@ -170,6 +170,24 @@ function require_admin(): array {
   return $_SESSION['admin'];
 }
 
+// تقصيص بيانات العميل الحساسة لحساب «مشاهدة بس» — من السيرفر، فالرقم الكامل مبيوصلش للصفحة خالص
+function mask_phone(string $p): string {
+  $p = trim($p);
+  if ($p === '') return '';
+  $d = preg_replace('/\D/', '', $p);
+  if (strlen($d) < 7) return str_repeat('*', max(3, strlen($d)));
+  return substr($d, 0, 3) . str_repeat('*', max(3, strlen($d) - 6)) . substr($d, -3);
+}
+
+function mask_address(string $a): string {
+  $a = trim($a);
+  if ($a === '') return '';
+  $parts = preg_split('/[،,\n]+/u', $a);
+  $first = trim((string)($parts[0] ?? ''));
+  if ($first === '') return $a;
+  return $first . (count($parts) > 1 ? ' …' : '');
+}
+
 // التصدير والتنزيل (CSV / نسخة احتياطية / ملفات) ممنوع لحساب «مشاهدة بس»
 function require_export_allowed(): void {
   $a = admin_user();
