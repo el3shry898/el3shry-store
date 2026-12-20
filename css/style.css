@@ -195,8 +195,8 @@ form.inline input[type=number]{width:80px}
   .table.cards td.cell-actions .btn{width:100%}
   .table.cards td.cell-name{font-size:1.02rem}
   .table.cards td.cell-name a,.table.cards td.cell-name b{font-weight:700}
-  .table.cards td.cell-qty form{display:flex;gap:8px;align-items:center;margin:0}
-  .table.cards td.cell-qty input[type=number]{flex:1 1 auto;min-width:0;width:100%;padding:10px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;text-align:center;background:#fff}
+  .table.cards td.cell-qty form{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin:0}
+  .table.cards td.cell-qty input[type=number]{flex:1 1 60px;min-width:0;width:auto;padding:10px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;text-align:center;background:#fff}
   .table.cards td.cell-qty .btn{flex:0 0 auto;white-space:nowrap;padding:10px 16px}
   .table.cards td.cell-actions form{display:block;margin:0}
 }
