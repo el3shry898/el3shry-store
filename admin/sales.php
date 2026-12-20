@@ -153,6 +153,10 @@ if (!$isShop) {
     $stE = db()->prepare('SELECT * FROM shop_expenses WHERE id=?'); $stE->execute([$expEditId]);
     $expEdit = $stE->fetch() ?: null;
   }
+  $profitAll = round((float)$shopAll['rev'] - (float)$shopAll['cost'], 2);
+  $profitM = round(((float)$accM['rev'] - (float)$accM['cost']) + ((float)$fixM['rev'] - (float)$fixM['cost']), 2);
+  $netAll = round($profitAll - (float)$exp['s'], 2);
+  $netM = round($profitM - (float)$expM['s'], 2);
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
   if ($kind !== 'exp') {
@@ -201,20 +205,20 @@ if (!$isShop) {
   <div class="stat"><b><?= money($tot['cost']) ?></b><span>إجمالي الشرا</span></div>
 </div>
 <?php else: ?>
-<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. الإكسسوارات والصيانة كل واحد ليه بيعاته وأرقامه، وتحتهم إجمالي المحل وصافي المحل بعد المصروفات.</p>
+<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. الإكسسوارات والصيانة كل واحد ليه بيعاته وأرقامه، وتحتهم إجمالي المحل، وصافي المحل = الربح ناقص المصروفات (لو المصروفات أكتر من الربح بيظهر بالسالب وباللون الأحمر).</p>
 <div class="stats">
   <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
   <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
   <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$exp['s']) ?></b><span>صافي المحل</span></div>
+  <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
 </div>
 <div class="stats">
   <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
   <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
   <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>إجمالي الربح</span></div>
   <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
-  <div class="stat"><b><?= money((float)$accM['rev'] - (float)$accM['cost'] + (float)$fixM['rev'] - (float)$fixM['cost']) ?></b><span>ربح المحل الشهر ده</span></div>
+  <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل الشهر ده</span></div>
 </div>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
   <?php foreach ($KINDS as $k => $lbl): ?>
@@ -299,7 +303,7 @@ if (!$isShop) {
   <div class="stats">
     <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
     <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
-    <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$exp['s']) ?></b><span>صافي المحل</span></div>
+    <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
   </div>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
