@@ -7,7 +7,7 @@ function backup_dir(): string {
   return $d;
 }
 function backup_tables(): array {
-  return ['orders', 'order_items', 'order_events', 'products', 'product_images', 'product_categories', 'product_drafts', 'sales', 'categories', 'settings', 'shipping_fees', 'return_requests'];
+  return ['orders', 'order_items', 'order_events', 'products', 'product_images', 'product_categories', 'product_drafts', 'product_reviews', 'sales', 'categories', 'settings', 'shipping_fees', 'return_requests', 'return_events', 'admins', 'acc_prices', 'perfume_mixes', 'shop_cash', 'shop_expenses', 'shop_recharges'];
 }
 function backup_run(): array {
   $dir = backup_dir();
