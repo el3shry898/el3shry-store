@@ -155,17 +155,19 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
     <?php endif; ?>
 
 <?php
-// علامة مائية على كل صفحات الإدارة
-$wmTiles = str_repeat('<span class="wm-t"><b>el3shry_store</b></span>', 60);
+// علامة مائية على كل صفحات الإدارة — عربي وإنجليزي، سطرين لكل ختم
+$wmTiles = str_repeat('<span class="wm-t"><b class="wm-ar" dir="rtl">محمد العشري</b><b class="wm-en" dir="ltr">el3shry_store</b></span>', 48);
 ?>
 <div class="wm" aria-hidden="true"><?= $wmTiles ?></div>
 <style>
 .wm{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden;display:grid;
-    grid-template-columns:repeat(auto-fill,minmax(220px,1fr));grid-auto-rows:118px;
+    grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:150px;
     align-content:start;justify-items:center;align-items:center}
-.wm-t{transform:rotate(-22deg);text-align:center;line-height:1.4;white-space:nowrap;
-      color:rgba(31,26,18,.085);font-family:Cairo,system-ui,sans-serif;font-weight:800;
-      -webkit-user-select:none;user-select:none;pointer-events:none}
-.wm-t b{display:block;font-size:17px;letter-spacing:.4px}
+.wm-t{transform:rotate(-20deg);display:flex;flex-direction:column;align-items:center;
+      justify-content:center;gap:8px;white-space:nowrap;pointer-events:none;
+      -webkit-user-select:none;user-select:none;font-family:Cairo,system-ui,sans-serif}
+.wm-t b{display:block;font-weight:800;line-height:1.6;pointer-events:none}
+.wm-ar{font-size:16px;letter-spacing:0;color:rgba(31,26,18,.085)}
+.wm-en{font-size:15px;letter-spacing:.6px;color:rgba(31,26,18,.085)}
 @media print{.wm{position:fixed;inset:0;z-index:9000}}
 </style>
