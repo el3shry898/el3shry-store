@@ -349,8 +349,63 @@ if ($order):
     </form>
   </div>
 <?php else:
-  $rows = db()->query('SELECT * FROM orders ORDER BY id DESC LIMIT 200')->fetchAll();
+  $rows = db()->query('SELECT * FROM orders ORDER BY price_pending DESC, id DESC LIMIT 200')->fetchAll();
+  $pendRows = db()->query('SELECT * FROM orders WHERE price_pending=1 ORDER BY id DESC LIMIT 50')->fetchAll();
+  $ordersTotal = (int)db()->query('SELECT COUNT(*) c FROM orders')->fetch()['c'];
+  $pendItems = [];
+  if ($pendRows) {
+    $idsIn = implode(',', array_map(function ($r) { return (int)$r['id']; }, $pendRows));
+    foreach (db()->query("SELECT * FROM order_items WHERE order_id IN ($idsIn) AND price_pending=1")->fetchAll() as $pi) {
+      $pendItems[(int)$pi['order_id']][] = $pi;
+    }
+  }
 ?>
+  <div class="panel" id="pendPanel" style="border:2px solid #e8d39a">
+    <h2 style="margin-top:0">طلبات مستنية تسعير (<?= count($pendRows) ?>)</h2>
+    <?php if (!$pendRows): ?>
+      <?php if ($ordersTotal === 0): ?>
+        <div class="note-box" style="background:#fbf3da;margin:0">
+          <b>مفيش أي طلبات لسه.</b>
+          <p style="margin:6px 0 0">الطلب بيظهر هنا أول ما العميل يضغط «إتمام الطلب» في السلة ويكمّل بياناته. طول ما الطلب في السلة ومحدش ضغط «إتمام الطلب»، يبقى الأوردر لسه ماتسجلش ومفيش حاجة تظهر هنا.</p>
+        </div>
+      <?php else: ?>
+        <p class="muted" style="margin:0">مفيش طلبات مستنية تسعير دلوقتي — كل الطلبات متسعّرة.</p>
+      <?php endif; ?>
+    <?php else: ?>
+      <p class="muted small" style="margin:-6px 0 10px">الطلبات دي العميل بعتها من غير سعر. حدد السعر هنا على طول، والإجمالي بيتحسب لوحده، والعميل يشوفه في صفحة طلبه ويقدر يدفع.</p>
+      <table class="table cards">
+        <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الخلطة</th><th>الشحن</th><th>حدد السعر</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($pendRows as $o): ?>
+          <tr>
+            <td data-label="رقم الطلب"><?= esc($o['code']) ?><div class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></div></td>
+            <td data-label="العميل"><?= esc($o['name']) ?><div class="muted small"><?= esc($o['phone']) ?> · <?= esc(gov_name($o['governorate'])) ?></div></td>
+            <td data-label="الخلطة">
+              <?php foreach (($pendItems[(int)$o['id']] ?? []) as $pi): ?>
+                <div><b><?= esc($pi['name']) ?></b><?php if (!empty($pi['note'])): ?><div class="muted small"><?= esc($pi['note']) ?></div><?php endif; ?></div>
+              <?php endforeach; ?>
+            </td>
+            <td data-label="الشحن"><?= money($o['shipping']) ?></td>
+            <td data-label="حدد السعر">
+              <?php $firstItem = ($pendItems[(int)$o['id']] ?? [])[0] ?? null; ?>
+              <?php if ($firstItem): ?>
+                <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <input type="hidden" name="csrf" value="<?= csrf() ?>">
+                  <input type="hidden" name="action" value="price">
+                  <input type="hidden" name="id" value="<?= (int)$o['id'] ?>">
+                  <input type="hidden" name="item_id" value="<?= (int)$firstItem['id'] ?>">
+                  <input type="number" name="price" step="0.01" min="0" placeholder="السعر" style="max-width:110px" required>
+                  <button class="btn sm primary">حدد السعر</button>
+                </form>
+              <?php endif; ?>
+            </td>
+            <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض الطلب</a></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
+  </div>
 
   <?php $freed = isset($_GET['freed']) ? (int)$_GET['freed'] : -1; if ($freed >= 0): ?>
     <div class="note-box" style="background:#eef7f0">

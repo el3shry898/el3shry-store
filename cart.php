@@ -111,7 +111,7 @@ $grandNow = $cart['total'] + $shipNow;
     <p class="ship-note free">الشحن مجاني — طلبك فوق <?= money($thr) ?>.</p>
   <?php endif; ?>
   <?php if ($hasPending): ?>
-    <p class="ship-note">في سطر في السلة مستني تسعير — بنجهّز الخلطة وبنحدد سعرها، والسعر بيتضاف على الطلب. مش محتاج تدفع حاجة دلوقتي، وهنبعتهولك أول ما يبقى جاهز.</p>
+    <p class="ship-note" style="background:#fbf3da;border:1px solid #f0e0b8"><b>لسه ماتسجلش أي أوردر.</b> السطر اللي فوق مستني تسعير — لازم تضغط «<?= esc(t('checkout')) ?>» وتكمّل بياناتك، وبعدها الطلب يظهر في الأدمن «مستني تسعير» والمتجر يحط السعر، والعميل يشوف الإجمالي ويدفع. مفيش دفع دلوقتي.</p>
   <?php endif; ?>
   <div class="cart-total">
     <span><?= esc(t('total')) ?>: <b><?= money($grandNow) ?></b></span>
