@@ -175,7 +175,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   // الشحن: تسجيل عملية / تسديد جزء أو كل المبلغ / حذف
   if ($isShop && in_array($action, ['rc_add', 'rc_pay', 'rc_del'], true)) {
-    $shipBack = $self . '?ch=shop&kind=ship&m=' . $month;
+    $shipSt = in_array((string)($_POST['st'] ?? ''), ['add','due','all'], true) ? (string)$_POST['st'] : 'add';
+    $shipBack = $self . '?ch=shop&kind=ship&m=' . $month . '&st=' . $shipSt;
     if ($action === 'rc_del') {
       db()->prepare('DELETE FROM shop_recharges WHERE id=?')->execute([(int)($_POST['id'] ?? 0)]);
       header('Location: ' . $shipBack . '&rcdel=1'); exit;
@@ -206,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
       db()->prepare('INSERT INTO shop_recharges (rtype,customer,phone,amount,cost,paid,on_date,note) VALUES (?,?,?,?,?,?,?,?)')
         ->execute([$rcType, $rcCust, ($rcPhone !== '' ? $rcPhone : null), $rcAmt, $rcCost, $rcPaid, $rcDay, ($rcNote !== '' ? $rcNote : null)]);
-      header('Location: ' . $self . '?ch=shop&kind=ship&m=' . substr($rcDay, 0, 7) . '&rcsaved=1'); exit;
+      header('Location: ' . $self . '?ch=shop&kind=ship&m=' . substr($rcDay, 0, 7) . '&st=add&rcsaved=1'); exit;
     }
   }
   // الكاش: عملية سحب/إيداع، تعديل رصيد، أو ضبط الأرصدة
@@ -622,7 +623,15 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php if (!empty($_GET['rcpaid'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل التسديد.</div><?php endif; ?>
 <?php if (!empty($_GET['rcdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف العملية.</div><?php endif; ?>
 
-<div class="panel">
+
+<?php $st = in_array((string)($_GET['st'] ?? ''), ['add','due','all'], true) ? (string)$_GET['st'] : 'add'; ?>
+<div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
+  <a class="btn<?= $st === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=add">تسجيل شحن</a>
+  <a class="btn<?= $st === 'due' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=due">اللي عليه فلوس<?= $rcDueTotal > 0 ? ' (' . money($rcDueTotal) . ')' : '' ?></a>
+  <a class="btn<?= $st === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=all">كل الشحن</a>
+</div>
+
+<?php ob_start(); ?><div class="panel">
   <h2>الشحن — <?= esc($mLabelMonth) ?></h2>
   <p class="muted small" style="margin:-6px 0 12px">بيع الرصيد والنت والباقات. الأرقام دي لوحدها — مش داخلة في الإكسسوارات ولا الصيانة ولا صافي المحل.</p>
   <div class="stats">
@@ -635,7 +644,8 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </div>
 </div>
 
-<div class="panel">
+<?php $rcStatsPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>اللي عند الناس — <?= money($rcDueTotal) ?></h2>
   <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر. اكتب المبلغ اللي جالك واضغط «تسدد» — لو دفع جزء بس، الباقي بيفضل عليه.</p>
   <?php if (!$rcDebts): ?>
@@ -656,6 +666,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
           <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="rc_pay">
+            <input type="hidden" name="st" value="<?= esc($st) ?>">
             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
             <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
             <button class="btn sm primary">تسدد</button>
@@ -668,12 +679,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <?php endif; ?>
 </div>
 
-<div class="panel">
+<?php $rcDebtsPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>تسجيل عملية شحن</h2>
   <p class="muted small" style="margin:-6px 0 12px">اكتب اسم العميل ورقمه، النوع، المبلغ اللي خدته منه، وتكلفة الشحن عليك. لو دفع كله اختار «اتسدد»، ولو آجل اختار «آجل» وهيفضل مدين في الليستة اللي فوق.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="rc_add">
+    <input type="hidden" name="st" value="<?= esc($st) ?>">
     <label>اسم العميل<input name="customer" required placeholder="مثال: محمد من الشارع"></label>
     <label>رقم الموبايل (اختياري)<input name="phone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
     <label>النوع
@@ -695,7 +708,8 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $rcFormPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>عمليات الشحن — <?= esc($mLabelMonth) ?> (<?= count($rcRows) ?>)</h2>
   <?php if (!$rcRows): ?>
     <p class="muted">لسه مفيش عمليات شحن في الشهر ده.</p>
@@ -717,6 +731,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
           <form method="post" style="display:inline" onsubmit="return confirm('تحذف العملية دي؟')">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="rc_del">
+            <input type="hidden" name="st" value="<?= esc($st) ?>">
             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
             <button class="btn sm">حذف</button>
           </form>
@@ -727,6 +742,18 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </table>
   <?php endif; ?>
 </div>
+<?php $rcLogPanel = ob_get_clean(); ?>
+
+<?php if ($st === 'add'): ?>
+<?= $rcFormPanel ?>
+<?= $rcStatsPanel ?>
+<?php elseif ($st === 'due'): ?>
+<?= $rcStatsPanel ?>
+<?= $rcDebtsPanel ?>
+<?php else: ?>
+<?= $rcStatsPanel ?>
+<?= $rcLogPanel ?>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if ($isShop && $kind === 'cash'): ?>
