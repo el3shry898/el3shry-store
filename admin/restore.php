@@ -109,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
       $pdo = db();
       $done = [];
       try {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         $pdo->beginTransaction();
         foreach ($tables as $t => $info) {
           $cols = restore_cols($t);
@@ -133,6 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
           $done[$t] = $n;
         }
         $pdo->commit();
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
         $msg = 'تم الرجوع للنسخة «' . $pending['name'] . '».';
         $_SESSION['restore_last'] = ['snap' => $snap['file'], 'from' => $pending['name'], 'done' => $done, 'at' => date('Y-m-d H:i:s')];
         unset($_SESSION['restore_pending']);
@@ -140,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
         $pending = null;
       } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
+        try { $pdo->exec('SET FOREIGN_KEY_CHECKS=1'); } catch (Throwable $e2) {}
         $err = 'حصل خطأ في النص، ومفيش أي حاجة اتغيرت. النسخة الأوتوماتيك اتعملت: ' . $snap['file'] . ' — التفاصيل: ' . $e->getMessage();
       }
       if ($err !== '' && $pending) $preview = restore_preview_from($pending);
