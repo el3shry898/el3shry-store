@@ -673,7 +673,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     <thead><tr><th>العميل</th><th>عمليات</th><th>إجمالي عليه</th><th>دفع</th><th>الباقي</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($rcDebtGroups as $g): $nOps = count($g['ops']); ?>
-      <tr>
+      <tr style="vertical-align:top">
         <td data-label="العميل"><b><?= esc($g['name']) ?></b><?php if ($g['phone'] !== ''): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone($g['phone']) : $g['phone']) ?></div><?php endif; ?></td>
         <td data-label="عمليات"><?= $nOps ?></td>
         <td data-label="إجمالي عليه"><?= money($g['amt']) ?></td>
