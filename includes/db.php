@@ -20,6 +20,18 @@ function db(): PDO {
   try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_note VARCHAR(255) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE order_events ADD COLUMN reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
+  // أكتر من مدير: اسم مستخدم، موبايل، صلاحية، تشغيل/إيقاف، آخر دخول — وصاحب المتجر هو المالك
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN username VARCHAR(60) NULL UNIQUE"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN phone VARCHAR(30) NULL"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN role VARCHAR(10) NOT NULL DEFAULT 'editor'"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_owner TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN last_login DATETIME NULL"); } catch (Throwable $e) {}
+  try {
+    if ((int)$pdo->query('SELECT COUNT(*) c FROM admins WHERE is_owner=1')->fetch()['c'] === 0) {
+      $pdo->exec('UPDATE admins SET is_owner=1, role=\'editor\' ORDER BY id ASC LIMIT 1');
+    }
+  } catch (Throwable $e) {}
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_categories (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, category_id INT NOT NULL,
     UNIQUE KEY uniq_pc (product_id, category_id), INDEX (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");

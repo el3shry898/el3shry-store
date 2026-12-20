@@ -4,23 +4,38 @@ if (admin_user()) { header('Location: index.php'); exit; }
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
-  $email = strtolower(trim($_POST['email'] ?? ''));
-  $pass = $_POST['password'] ?? '';
+  $loginVal = trim((string)($_POST['email'] ?? ''));
+  $pass = (string)($_POST['password'] ?? '');
   $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
-  $st = db()->prepare('SELECT * FROM admins WHERE email=?'); $st->execute([$email]);
+  // الدخول بالإيميل أو باسم المستخدم
+  $st = db()->prepare('SELECT * FROM admins WHERE LOWER(email)=? OR LOWER(username)=? LIMIT 1');
+  $st->execute([mb_strtolower($loginVal), mb_strtolower($loginVal)]);
   $row = $st->fetch();
-  if ($row && password_verify($pass, $row['password_hash'])) {
-    db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,1)')->execute([$ip, $email]);
+  $accOn = $row ? ((int)($row['is_active'] ?? 1) === 1) : false;
+  if ($row && $accOn && password_verify($pass, $row['password_hash'])) {
+    db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,1)')->execute([$ip, $loginVal]);
     set_setting('last_admin_login', date('Y-m-d H:i:s'));
+    try { db()->prepare('UPDATE admins SET last_login=NOW() WHERE id=?')->execute([(int)$row['id']]); } catch (Throwable $e) {}
     session_regenerate_id(true);
-    $_SESSION['admin'] = ['id' => (int)$row['id'], 'name' => $row['name'], 'email' => $row['email']];
+    $_SESSION['admin'] = [
+      'id' => (int)$row['id'],
+      'name' => (string)$row['name'],
+      'email' => (string)$row['email'],
+      'username' => (string)($row['username'] ?? ''),
+      'is_owner' => (int)($row['is_owner'] ?? 0),
+    ];
     header('Location: index.php'); exit;
   }
-  db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,0)')->execute([$ip, $email]);
-  if (random_int(1, 10) === 1) db()->exec('DELETE FROM login_tries WHERE created_at < DATE_SUB(NOW(), INTERVAL 60 DAY)');
-  sleep(1); // تأخير بسيط بعد كل محاولة فاشلة
-  $err = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+  if ($row && !$accOn && password_verify($pass, $row['password_hash'])) {
+    $err = 'الحساب ده متوقف. كلّم صاحب المتجر.';
+  } else {
+    db()->prepare('INSERT INTO login_tries (ip,email,ok) VALUES (?,?,0)')->execute([$ip, $loginVal]);
+    if (random_int(1, 10) === 1) db()->exec('DELETE FROM login_tries WHERE created_at < DATE_SUB(NOW(), INTERVAL 60 DAY)');
+    sleep(1); // تأخير بسيط بعد كل محاولة فاشلة
+    $err = 'بيانات الدخول مش صح.';
+  }
 }
+if (!$err && !empty($_GET['off'])) $err = 'الحساب ده متوقف أو اتشال. كلّم صاحب المتجر.';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -40,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
-    <label>البريد الإلكتروني<input type="email" name="email" required autocomplete="username"></label>
+    <label>البريد الإلكتروني أو اسم المستخدم<input type="text" name="email" required autocomplete="username"></label>
     <label>كلمة المرور<span class="pw"><input type="password" name="password" required autocomplete="current-password"><button type="button" class="pw-toggle" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.4 4.3"/><path d="M6.5 6.7A17.3 17.3 0 0 0 2 12s3.6 7 10 7a10.8 10.8 0 0 0 4.4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></span></label>
     <button class="btn primary">دخول</button>
   </form>

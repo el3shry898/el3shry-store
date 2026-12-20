@@ -78,7 +78,24 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
     <a href="../index.php" target="_blank" rel="noopener">فتح المتجر</a>
     <a class="<?= $active === 'logins' ? 'active' : '' ?>" href="logins.php">محاولات الدخول<?php if ($failedLogins > 0): ?> <span style="background:#c02626;color:#fff;border-radius:999px;padding:1px 7px;font-size:.75rem"><?= $failedLogins ?></span><?php endif; ?></a>
     <a class="<?= $active === 'password' ? 'active' : '' ?>" href="password.php">تغيير كلمة السر</a>
+    <?php if (!empty(admin_user()['is_owner'])): ?>
+    <a class="<?= $active === 'admins' ? 'active' : '' ?>" href="admins.php">المدراء</a>
+    <?php endif; ?>
     <a href="logout.php">تسجيل الخروج</a>
   </aside>
   <main class="admin-main">
     <h1 class="page-title"><?= esc($title) ?></h1>
+    <?php if (!admin_can_edit()): ?>
+    <div class="alert" style="background:#fff8e6;border-color:#f0dca8;color:#7a5a10"><b>حسابك للمشاهدة بس.</b> تقدر تشوف الصفحات والأرقام والطلبات، بس مش تقدر تحفظ أو تعدّل أو تحذف.</div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('form').forEach(function (f) {
+        var m = (f.getAttribute('method') || 'get').toLowerCase();
+        if (m !== 'post') return;
+        f.querySelectorAll('button, input[type=submit]').forEach(function (b) {
+          b.disabled = true; b.style.opacity = '.45'; b.title = 'حسابك للمشاهدة بس';
+        });
+      });
+    });
+    </script>
+    <?php endif; ?>
