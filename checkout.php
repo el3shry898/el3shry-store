@@ -13,6 +13,7 @@ $errors = [];
 $allOffers = ship_free($cart['total']);
 $fees = shipping_map();
 $old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => (string)$_SESSION['gov'], 'extra' => '', 'pay_method' => 'vodafone'];
+if ($hasPending) $old['pay_method'] = 'cod';
 list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0)), $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0));
 if ($hasPending) { $codDep = 0.0; $codDue = 0.0; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -24,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (mb_strlen($old['address']) < 10) $errors[] = L('اكتب العنوان بالتفصيل.', 'Write the address in detail.');
   if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = L('اختار المحافظة.', 'Choose the governorate.');
   else $_SESSION['gov'] = $old['governorate'];
-  if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = L('اختار طريقة الدفع.', 'Choose the payment method.');
+  if (!$hasPending && !in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = L('اختار طريقة الدفع.', 'Choose the payment method.');
   $ship = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0);
   $grand = $cart['total'] + $ship;
   list($codDep, $codDue) = cod_upfront($grand, $ship);
@@ -118,14 +119,25 @@ require __DIR__ . '/includes/header.php';
     <label><?= esc(L('العنوان بالتفصيل', 'Address in detail')) ?><input name="address" value="<?= esc($old['address']) ?>" placeholder="<?= esc(L('الشارع، رقم العمارة، علامة مميزة', 'Street, building number, a landmark')) ?>" required></label>
     <label><?= esc(L('تفاصيل زيادة (اختياري)', 'Extra details (optional)')) ?><textarea name="extra" rows="3" placeholder="<?= esc(L('لو عايز تكتب أي حاجة زيادة، اكتبها هنا', 'Anything else you want to tell us, write it here')) ?>"><?= esc($old['extra']) ?></textarea></label>
   </section>
+  <?php if ($hasPending): ?>
+  <section class="panel">
+    <h2><?= esc(L('الدفع', 'Payment')) ?></h2>
+    <div class="note-box" style="background:#fbf3da;border:1px solid #f0e0b8">
+      <b style="font-size:1.05rem">مفيش دفع دلوقتي — الطلب مستني تسعير</b>
+      <p style="margin:8px 0 0">الخلطة اللي كتبتها لسه بيتحدد سعرها. مش مطلوب منك أي طريقة دفع ولا صورة إيصال دلوقتي. أول ما السعر يبقى جاهز هنبعتهولك على واتساب مع الإجمالي النهائي، وبعدها تختار تدفع فودافون كاش أو كاش للمندوب.</p>
+    </div>
+    <?php $shipNowP = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
+    <div class="sum">
+      <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?> <span class="muted small"><?= esc(L('+ سعر الخلطة بعد التسعير', '+ the mix price once priced')) ?></span></span><b><?= money($cart['total']) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govNameP"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipValP"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNowP) ?></b></div>
+      <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي: ', 'Provisional total: ')) ?><b id="grandValP"><?= money($cart['total'] + $shipNowP) ?></b></span><button class="btn primary"><?= esc(L('إرسال الطلب', 'Send the order')) ?></button></div>
+      <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر الخلطة لسه بيتحدد، ومش هتدفع أي حاجة قبل ما توصلك رسالة بالسعر.</p>
+      <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول.</p><?php endif; ?>
+    </div>
+  </section>
+  <?php else: ?>
   <section class="panel">
     <h2><?= esc(L('طريقة الدفع', 'Payment method')) ?></h2>
-    <?php if ($hasPending): ?>
-      <div class="note-box" style="background:#fbf3da;margin:0 0 12px">
-        <b><?= esc(L('في طلبك خلطة لسه هتتسعر', 'Your order has a mix that still needs a price')) ?></b>
-        <p style="margin:6px 0 0"><?= esc(L('الخلطة اللي كتبتها بنجهّزها وبنحدد سعرها. مش محتاج تحوّل أي حاجة دلوقتي — اختار طريقة الدفع اللي تريحك، وأول ما السعر يبقى جاهز هنبعتهولك على واتساب وتقدر تدفع.', 'We are preparing the mix you wrote and setting its price. Nothing to transfer now — pick how you want to pay, and as soon as the price is ready we will send it to you on WhatsApp so you can pay.')) ?></p>
-      </div>
-    <?php endif; ?>
     <label class="radio">
       <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
       <span><b><?= esc(L('فودافون كاش', 'Vodafone Cash')) ?></b><br><span class="muted small"><?= esc(L('حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.', 'Transfer the amount to the number below and send us the transfer photo on WhatsApp after confirming the order.')) ?></span>
@@ -149,6 +161,7 @@ require __DIR__ . '/includes/header.php';
     <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>"><?= esc(L('الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.', 'Shipping is free on this order, so there is no deposit — you pay the total in cash to the courier on delivery.')) ?></p>
     <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
   </section>
+  <?php endif; ?>
 </form>
 <script>
 (function () {
@@ -159,10 +172,28 @@ require __DIR__ . '/includes/header.php';
 
   var sel = document.querySelector('select[name="governorate"]');
   if (!sel) return;
+  var selP = document.getElementById('grandValP');
+  if (selP) {
+    var shipP = document.getElementById('shipValP'), totP = selP;
+    var prods = <?= json_encode((float)$cart['total']) ?>;
+    var CURP = <?= json_encode(is_en() ? ' EGP' : ' ج.م') ?>, FREEP = <?= json_encode(L('مجاني', 'Free')) ?>;
+    var freeP = <?= $allOffers ? 'true' : 'false' ?>;
+    var updP = function () {
+      var r = fees[sel.value] || { name: '', fee: 0 };
+      var s2 = freeP ? 0 : r.fee;
+      document.getElementById('govNameP').textContent = r.name;
+      shipP.textContent = freeP ? FREEP : s2.toFixed(2) + CURP;
+      totP.textContent = (prods + s2).toFixed(2) + CURP;
+    };
+    sel.addEventListener('change', updP);
+    updP();
+    return;
+  }
   var CUR = <?= json_encode(is_en() ? ' EGP' : ' ج.م') ?>, FREE = <?= json_encode(L('مجاني', 'Free')) ?>;
   function fmt(n) { return n.toFixed(2) + CUR; }
   function isCod0() { var r = document.querySelector('input[name="pay_method"]:checked'); return r && r.value === 'cod'; }
   function upd() {
+    if (!document.getElementById('grandVal')) return;
     var row = fees[sel.value] || { name: '', fee: 0 };
     var ship = allOffers ? 0 : row.fee;
     var grand = items + ship;
