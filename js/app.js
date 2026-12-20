@@ -36,3 +36,24 @@ document.addEventListener('click', function (e) {
   el.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
   input.focus();
 });
+
+// زرار الطلب: انسخ الرسالة وافتح شات واتساب على رقم العميل
+document.addEventListener('click', async function (e) {
+  const b = e.target.closest('.wa-copy-open');
+  if (!b) return;
+  e.preventDefault();
+  const msg = b.getAttribute('data-msg') || '';
+  const phone = b.getAttribute('data-phone') || '';
+  let ok = false;
+  try { await navigator.clipboard.writeText(msg); ok = true; } catch (_) {}
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = msg; ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    ta.remove();
+  }
+  const note = b.parentElement ? b.parentElement.querySelector('.wa-note') : null;
+  if (note) { note.style.display = 'inline'; if (!ok) { note.textContent = 'مقدرتش أنسخ تلقائيًا — افتح «شوف الرسالة اللي بتتنسخ» وانسخها بنفسك'; note.style.color = '#a32b2b'; } }
+  if (phone) window.open('https://wa.me/' + phone, '_blank', 'noopener');
+});

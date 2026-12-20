@@ -231,7 +231,14 @@ if ($order):
     <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
     <?php $custDigits = preg_replace('/\D/', '', (string)$order['phone']); $custWa = $custDigits !== '' ? wa_intl((string)$order['phone']) : ''; ?>
     <?php if ($custWa !== ''): ?>
-    <p><a class="btn primary" target="_blank" rel="noopener" href="<?= esc('https://wa.me/' . $custWa . '?text=' . rawurlencode($wa)) ?>">ابعت الطلب ده على واتساب (<?= esc($custWa) ?>)</a></p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px">
+      <button type="button" class="btn primary wa-copy-open" data-phone="<?= esc($custWa) ?>" data-msg="<?= esc($wa) ?>">انسخ الرسالة وافتح شات واتساب (<?= esc($custWa) ?>)</button>
+      <span class="muted small wa-note" style="display:none;color:#1f7a45;font-weight:700">تم نسخ الرسالة ✓ — الصقها في الشات اللي فتح وابعت</span>
+    </p>
+    <details class="wa-msg" style="margin:0 0 10px">
+      <summary class="muted small">شوف الرسالة اللي بتتنسخ</summary>
+      <pre style="white-space:pre-wrap;font:inherit;background:#faf8f4;border:1px solid #e6e2d8;border-radius:10px;padding:10px;margin:6px 0 0"><?= esc($wa) ?></pre>
+    </details>
     <?php endif; ?>
     <form method="post" class="inline">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
