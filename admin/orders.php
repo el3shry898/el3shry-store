@@ -229,7 +229,10 @@ if ($order):
       </tbody>
     </table>
     <p class="cart-total"><span>الإجمالي: <b><?= money($order['total']) ?></b></span></p>
-    <p><a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link($wa)) ?>">ابعت الطلب ده على واتساب</a></p>
+    <?php $custDigits = preg_replace('/\D/', '', (string)$order['phone']); $custWa = $custDigits !== '' ? wa_intl((string)$order['phone']) : ''; ?>
+    <?php if ($custWa !== ''): ?>
+    <p><a class="btn primary" target="_blank" rel="noopener" href="<?= esc('https://wa.me/' . $custWa . '?text=' . rawurlencode($wa)) ?>">ابعت الطلب ده على واتساب (<?= esc($custWa) ?>)</a></p>
+    <?php endif; ?>
     <form method="post" class="inline">
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
       <input type="hidden" name="action" value="status">
@@ -393,7 +396,7 @@ if ($order):
           <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
           <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
-            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a>
+            <?php $oDigits = preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
             <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a></td>
         </tr>
       <?php endforeach; ?>
