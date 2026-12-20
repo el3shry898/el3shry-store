@@ -26,12 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $desce = trim((string)($_POST['desc_en'] ?? ''));
     $catId = (int)($_POST['category_id'] ?? 0);
     $price = (float)($_POST['price'] ?? 0);
+    $srcRaw = trim((string)($_POST['source_price'] ?? ''));
+    $srcPrice = $srcRaw !== '' ? (float)$srcRaw : null;
     if (mb_strlen($t) < 2) $errors[] = 'اكتب اسم المنتج.';
     if ($action === 'approve' && $price <= 0) $errors[] = 'اكتب سعر البيع قبل النشر.';
     if (!$errors) {
       if ($action === 'save') {
-        db()->prepare('UPDATE product_drafts SET title=?, title_en=?, description=?, desc_en=?, category_id=? WHERE id=?')
-            ->execute([$t, $te, $desc, $desce, $catId, $id]);
+        db()->prepare('UPDATE product_drafts SET title=?, title_en=?, description=?, desc_en=?, category_id=?, source_price=? WHERE id=?')
+            ->execute([$t, $te, $desc, $desce, $catId, $srcPrice, $id]);
         header('Location: drafts.php?saved=1' . $back); exit;
       }
       $imgs = json_decode((string)$d['images'], true) ?: [];
@@ -51,10 +53,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $sort++;
         db()->prepare('INSERT INTO product_images (product_id,image,sort) VALUES (?,?,?)')->execute([$pid, $fn, $sort]);
       }
-      db()->prepare("UPDATE product_drafts SET status='approved', product_id=?, title=?, title_en=?, description=?, desc_en=?, category_id=? WHERE id=?")
-          ->execute([$pid, $t, $te, $desc, $desce, $catId, $id]);
+      db()->prepare("UPDATE product_drafts SET status='approved', product_id=?, title=?, title_en=?, description=?, desc_en=?, category_id=?, source_price=? WHERE id=?")
+          ->execute([$pid, $t, $te, $desc, $desce, $catId, $srcPrice, $id]);
       header('Location: drafts.php?approved=' . $pid . $back); exit;
     }
+  }
+
+  if ($d && $action === 'srcprice') {
+    $srcRaw = trim((string)($_POST['source_price'] ?? ''));
+    db()->prepare('UPDATE product_drafts SET source_price=? WHERE id=?')
+        ->execute([$srcRaw !== '' ? (float)$srcRaw : null, $id]);
+    header('Location: drafts.php?saved=1' . $back); exit;
   }
 
   if ($d && $action === 'reject') {
@@ -283,6 +292,15 @@ $stLink = function (string $k) use ($st, $cat) {
                   <span class="muted">(فرق <?= $__d >= 0 ? '+' : '' ?><?= esc(number_format($__d, 2)) ?> ج.م)</span>
                 <?php endif; ?>
               </p>
+              <form method="post" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:6px 0">
+                <input type="hidden" name="csrf" value="<?= csrf() ?>">
+                <input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
+                <input type="hidden" name="action" value="srcprice">
+                <input type="hidden" name="cat" value="<?= esc($cat) ?>">
+                <input type="hidden" name="st" value="<?= esc($st) ?>">
+                <label class="muted small" style="margin:0">سعر المصدر (ج.م)<input type="number" step="0.01" min="0" name="source_price" value="<?= esc((string)($d['source_price'] ?? '')) ?>" style="width:120px"></label>
+                <button class="btn sm">حفظ سعر المصدر</button>
+              </form>
               <p class="muted small" style="margin:0 0 4px">
                 كود المنتج: <b dir="ltr"><?= $d['code'] !== null && $d['code'] !== '' ? esc($d['code']) : 'مش مذكور' ?></b>
                 · المصدر: <a class="ulink" href="<?= esc((string)$d['source_url']) ?>" target="_blank" rel="noopener"><?= esc($d['source']) ?></a>
@@ -315,6 +333,7 @@ $stLink = function (string $k) use ($st, $cat) {
                     <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$d['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= esc($c['name_ar']) ?></option><?php endforeach; ?>
                   </select>
                 </label>
+                <label>سعر المصدر (ج.م) — سعر القطعة من المصدر<input type="number" step="0.01" min="0" name="source_price" value="<?= esc((string)($d['source_price'] ?? '')) ?>"></label>
                 <label>سعر البيع (ج.م) — مطلوب للنشر<input type="number" step="0.01" min="1" name="price" value="">
                   <?php if (!empty($d['price_note'])): ?><span class="muted small" style="color:#b45309;font-weight:700">⚠ <?= esc($d['price_note']) ?></span><?php endif; ?>
                 </label>
