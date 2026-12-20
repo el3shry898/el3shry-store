@@ -238,8 +238,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
   // الكاش: عملية سحب/إيداع، تعديل رصيد، أو ضبط الأرصدة
-  if ($isShop && in_array($action, ['cash_add', 'cash_del', 'cash_adj', 'cash_set'], true)) {
-    $cashBack = $self . '?ch=shop&kind=cash&m=' . $month;
+  if ($isShop && in_array($action, ['cash_add', 'cash_del', 'cash_adj', 'cash_set', 'cash_payname'], true)) {
+    $cashCt = in_array((string)($_POST['ct'] ?? ''), ['add','adj','set','due','all'], true) ? (string)$_POST['ct'] : 'add';
+    $cashBack = $self . '?ch=shop&kind=cash&m=' . $month . '&ct=' . $cashCt;
     $balRow = ['w' => 0, 'c' => 0];
     try { $balRow = db()->query('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash')->fetch() ?: $balRow; } catch (Throwable $e) {}
     $curW = round((float)($balRow['w'] ?? 0), 2);
@@ -285,6 +286,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           ->execute([$adjAmt, $dw, $dc, $adjDay, $adjWhy]);
         header('Location: ' . $self . '?ch=shop&kind=cash&m=' . substr($adjDay, 0, 7) . '&cashadj=1'); exit;
       }
+    }
+    if ($action === 'cash_payname') {
+      // سداد مديونية كاش: المبلغ اللي بيكتبه بيتسجل كحركة «سداد» من غير ما يلمس أرصدة المحفظة أو النقدي
+      $payName = trim((string)($_POST['customer'] ?? ''));
+      $payAmt  = round((float)($_POST['pay_amount'] ?? 0), 2);
+      $payDay  = trim((string)($_POST['on_date'] ?? ''));
+      if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $payDay)) $payDay = $formDay;
+      $payKey = function_exists('mb_strtolower') ? mb_strtolower($payName, 'UTF-8') : strtolower($payName);
+      if ($payName !== '' && $payAmt > 0) {
+        $rowsC = db()->query("SELECT * FROM shop_cash WHERE kind IN ('op','pay')")->fetchAll();
+        $cWith = 0.0; $cSettled = 0.0; $cPhone = '';
+        foreach ($rowsC as $r) {
+          $nm = trim(preg_replace('/\s+/u', ' ', (string)$r['customer']));
+          if ($nm === '') continue;
+          $k = function_exists('mb_strtolower') ? mb_strtolower($nm, 'UTF-8') : strtolower($nm);
+          if ($k !== $payKey) continue;
+          if ((string)$r['kind'] === 'pay') { $cSettled += (float)$r['amount']; continue; }
+          if ((string)$r['optype'] === 'withdraw') $cWith += (float)$r['amount'];
+          else $cSettled += (float)$r['amount'];
+          if ($cPhone === '' && !empty($r['phone'])) $cPhone = (string)$r['phone'];
+        }
+        $cRem = round($cWith - $cSettled, 2);
+        if ($payAmt > $cRem + 0.004) {
+          header('Location: ' . $cashBack . '&cashpayerr=big&cashrem=' . urlencode(number_format($cRem, 2, '.', ''))); exit;
+        }
+        db()->prepare("INSERT INTO shop_cash (kind,optype,customer,phone,amount,fee,wdelta,cdelta,on_date,note) VALUES ('pay','settle',?,?,?,0,0,0,?,?)")
+          ->execute([$payName, ($cPhone !== '' ? $cPhone : null), $payAmt, $payDay, 'سداد مديونية كاش']);
+        header('Location: ' . $cashBack . '&cashpaid=1'); exit;
+      }
+      header('Location: ' . $cashBack); exit;
     }
     if ($action === 'cash_add' && !$errors) {
       $opType = (string)($_POST['optype'] ?? 'withdraw');
@@ -434,6 +465,34 @@ if (!$isShop) {
     $cashMonth['fee'] = round($cashMonth['fee'], 2);
   } catch (Throwable $e) {}
   $cashTotal = round($cashW + $cashC, 2);
+  // الكاش: مديونيات العملاء — سحب = مديونية، إيداع أو سداد = تخفيض، مجموعة على الاسم
+  $cashDebtGroups = []; $cashNames = [];
+  try {
+    $crowsAll = db()->query("SELECT * FROM shop_cash WHERE kind IN ('op','pay') ORDER BY on_date, id")->fetchAll();
+    foreach ($crowsAll as $r) {
+      $nm = trim(preg_replace('/\s+/u', ' ', (string)$r['customer']));
+      if ($nm === '') continue;
+      $k = function_exists('mb_strtolower') ? mb_strtolower($nm, 'UTF-8') : strtolower($nm);
+      if (!isset($cashDebtGroups[$k])) $cashDebtGroups[$k] = ['name' => $nm, 'phone' => '', 'wd' => 0.0, 'dp' => 0.0, 'n' => 0, 'ops' => []];
+      if ((string)$r['kind'] === 'pay') {
+        $cashDebtGroups[$k]['dp'] += (float)$r['amount'];
+        $cashDebtGroups[$k]['ops'][] = $r;
+        continue;
+      }
+      if ((string)$r['optype'] === 'withdraw') { $cashDebtGroups[$k]['wd'] += (float)$r['amount']; $cashDebtGroups[$k]['n']++; }
+      else { $cashDebtGroups[$k]['dp'] += (float)$r['amount']; }
+      if ($cashDebtGroups[$k]['phone'] === '' && !empty($r['phone'])) $cashDebtGroups[$k]['phone'] = (string)$r['phone'];
+      $cashDebtGroups[$k]['ops'][] = $r;
+    }
+    foreach ($cashDebtGroups as $k => $g) {
+      $cashDebtGroups[$k]['wd']  = round($g['wd'], 2);
+      $cashDebtGroups[$k]['dp']  = round($g['dp'], 2);
+      $cashDebtGroups[$k]['rem'] = round($g['wd'] - $g['dp'], 2);
+      if ($cashDebtGroups[$k]['rem'] <= 0.004) unset($cashDebtGroups[$k]);
+    }
+    uasort($cashDebtGroups, fn($a, $b) => $b['rem'] <=> $a['rem']);
+    $cashNames = array_values(array_unique(array_map(fn($g) => $g['name'], $cashDebtGroups)));
+  } catch (Throwable $e) {}
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
   if ($kind !== 'exp' && $kind !== 'cash') {
@@ -840,7 +899,19 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 .cash-amt b{font-size:1.05rem}
 </style>
 
-<div class="panel">
+<?php if (!empty($_GET['cashpaid'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل السداد.</div><?php endif; ?>
+<?php if (($_GET['cashpayerr'] ?? '') === 'big'): ?><div class="alert" style="background:#fdecec;border-color:#f3c9c9;color:#a11d1d">المبلغ أكبر من اللي عليه. الباقي عليه <?= esc((string)($_GET['cashrem'] ?? '0.00')) ?> ج.م — عدّل المبلغ وجرب تاني.</div><?php endif; ?>
+
+<?php $ct = in_array((string)($_GET['ct'] ?? ''), ['add','adj','set','due','all'], true) ? (string)$_GET['ct'] : 'add'; ?>
+<div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
+  <a class="btn<?= $ct === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=add">تسجيل عملية كاش</a>
+  <a class="btn<?= $ct === 'adj' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=adj">تعديل رصيد يدوي</a>
+  <a class="btn<?= $ct === 'set' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=set">ضبط الأرصدة الافتتاحية</a>
+  <a class="btn<?= $ct === 'due' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=due">اللي عند الناس</a>
+  <a class="btn<?= $ct === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=all">حركات الكاش</a>
+</div>
+
+<?php ob_start(); ?><div class="panel">
   <h2>أرصدة الكاش دلوقتي</h2>
   <p class="muted small" style="margin:-6px 0 12px">دي الأرصدة الحالية (مش مرتبطة بالشهر اللي فوق) — بتتحرك لوحدها مع كل عملية سحب أو إيداع.</p>
   <div class="cash-bal">
@@ -851,12 +922,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <p class="muted small" style="margin:12px 0 0">الكاش منفصل تمامًا عن المحل: مش داخل في صافي المحل ولا في الرصيد المرحّل ولا في مبيعات الإكسسوارات والشحن والمصروفات. العمولة هي ربحك لوحدها، ومش بتتضاف لأي رصيد.</p>
 </div>
 
-<div class="panel">
+<?php $cashBalPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>تسجيل عملية كاش</h2>
   <p class="muted small" style="margin:-6px 0 12px"><b>سحب:</b> العميل بيسحب كاش منك — بتديله كاش من إيدك والمبلغ بيدخل المحفظة (المحفظة تزيد والنقدي يقل).<br><b>إيداع:</b> العميل بيدفعلك كاش وبتبعتهوله من المحفظة (النقدي يزيد والمحفظة تقل).</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_add">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>النوع
       <select name="optype" id="cash-optype">
         <option value="withdraw">سحب (العميل بياخد كاش)</option>
@@ -865,7 +938,9 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     </label>
     <label>المبلغ (ج.م)<input type="number" step="0.01" min="0.01" name="amount" required placeholder="0"></label>
     <label>العمولة (ج.م)<input type="number" step="0.01" min="0" name="fee" placeholder="0"></label>
-    <label>اسم العميل (اختياري)<input name="customer" placeholder="مثال: محمد من الشارع"></label>
+    <label>اسم العميل (اختياري)<input name="customer" list="cashNames" autocomplete="off" placeholder="مثال: محمد من الشارع">
+      <?php if (!empty($cashNames)): ?><datalist id="cashNames"><?php foreach ($cashNames as $nmC): ?><option value="<?= esc($nmC) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
+    </label>
     <label>رقم الموبايل (اختياري)<input name="phone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
     <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
     <label>ملاحظة (اختياري)<input name="note" placeholder="مثال: فودافون كاش"></label>
@@ -873,12 +948,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashAddPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>تعديل رصيد يدوي</h2>
   <p class="muted small" style="margin:-6px 0 12px">لو حطيت فلوس في المحفظة من بره، أو خدت كاش من الإيد للجيب — سجّلها هنا بسببها. الحركة بتتسجل في الليستة تحت ومينفعش تنزل الرصيد تحت الصفر.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_adj">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>على إيه
       <select name="adj_where">
         <option value="wallet">المحفظة</option>
@@ -898,12 +975,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashAdjPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>ضبط الأرصدة الافتتاحية</h2>
   <p class="muted small" style="margin:-6px 0 12px">اكتب الرصيد اللي المفروض يكون دلوقتي في المحفظة وفي إيدك، والنظام يسجّل الفرق لوحده في الليستة.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_set">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>رصيد المحفظة (ج.م)<input type="number" step="0.01" min="0" name="set_wallet" value="<?= esc(number_format($cashW, 2, '.', '')) ?>" required></label>
     <label>النقدي في إيدك (ج.م)<input type="number" step="0.01" min="0" name="set_cash" value="<?= esc(number_format($cashC, 2, '.', '')) ?>" required></label>
     <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
@@ -911,7 +990,8 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashSetPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>حركات الكاش — <?= esc($mLabelMonth) ?> (<?= count($cashRows) ?>)</h2>
   <?php if (!$cashRows): ?>
     <p class="muted">لسه مفيش حركات كاش في الشهر ده.</p>
@@ -927,6 +1007,8 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
         $tLabel = ((string)$cr['optype'] === 'withdraw') ? 'سحب' : 'إيداع';
       } elseif ($ck === 'adj') {
         $tLabel = 'تعديل رصيد';
+      } elseif ($ck === 'pay') {
+        $tLabel = 'سداد مديونية';
       } else {
         $tLabel = 'ضبط الأرصدة';
       }
@@ -943,6 +1025,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
           <form method="post" style="display:inline" onsubmit="return confirm('تحذف الحركة دي؟ الأرصدة هتترجع زي ما كانت قبلها.')">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="cash_del">
+            <input type="hidden" name="ct" value="<?= esc($ct) ?>">
             <input type="hidden" name="id" value="<?= (int)$cr['id'] ?>">
             <button class="btn sm">حذف</button>
           </form>
@@ -953,6 +1036,87 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </table>
   <?php endif; ?>
 </div>
+<?php $cashLogPanel = ob_get_clean(); ?>
+
+<?php $cashDueTotal = 0.0; foreach ($cashDebtGroups as $g) $cashDueTotal += $g['rem']; $cashDueTotal = round($cashDueTotal, 2); ?>
+<?php ob_start(); ?><div class="panel">
+  <h2>اللي عند الناس — <?= money($cashDueTotal) ?></h2>
+  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه عليه فلوس في الكاش، مجموعة على اسم العميل — سحب الكاش مديونية، والإيداع والسداد بينقصوها. انت اللي بتكتب المبلغ المدفوع: كامل أو جزء، والباقي بيفضل مديونية.</p>
+  <?php if (!$cashDebtGroups): ?>
+    <p class="muted">مفيش حد عليه فلوس في الكاش.</p>
+  <?php else: ?>
+  <div style="margin:0 0 12px">
+    <input type="search" id="cashQ" placeholder="دوّر بالاسم أو رقم الموبايل" aria-label="بحث في اللي عند الناس" style="width:100%;max-width:340px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-family:inherit">
+  </div>
+  <table class="table cards" id="cashDebtTable">
+    <thead><tr><th>العميل</th><th>عمليات</th><th>إجمالي عليه</th><th>دفع</th><th>الباقي</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($cashDebtGroups as $g): $nOps = $g['n']; ?>
+      <tr style="vertical-align:top">
+        <td data-label="العميل"><b><?= esc($g['name']) ?></b><?php if ($g['phone'] !== ''): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone($g['phone']) : $g['phone']) ?></div><?php endif; ?></td>
+        <td data-label="عمليات"><?= (int)$nOps ?></td>
+        <td data-label="إجمالي عليه"><?= money($g['wd']) ?></td>
+        <td data-label="دفع"><?= money($g['dp']) ?></td>
+        <td data-label="الباقي"><b style="color:#c02626"><?= money($g['rem']) ?></b></td>
+        <td data-label="تسدد">
+          <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="cash_payname">
+            <input type="hidden" name="ct" value="<?= esc($ct) ?>">
+            <input type="hidden" name="customer" value="<?= esc($g['name']) ?>">
+            <input type="number" step="0.01" min="0" max="<?= esc($g['rem']) ?>" name="pay_amount" value="<?= esc($g['rem']) ?>" style="width:120px" aria-label="المبلغ المدفوع">
+            <button class="btn sm primary">تسدد</button>
+          </form>
+          <details style="margin-top:8px">
+            <summary class="muted small" style="cursor:pointer">تفاصيل الحركات</summary>
+            <div style="margin-top:8px;display:grid;gap:6px">
+              <?php foreach ($g['ops'] as $op): ?>
+                <div style="border:1px solid #eee;border-radius:8px;padding:6px 8px" class="muted small">
+                  <?= esc(date('d/m/Y', strtotime($op['on_date']))) ?> ·
+                  <?= (string)$op['kind'] === 'pay' ? 'سداد' : ((string)$op['optype'] === 'withdraw' ? 'سحب' : 'إيداع') ?> ·
+                  <?= money($op['amount']) ?>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </details>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+  <script>
+  (function(){
+    var q = document.getElementById('cashQ');
+    if (!q) return;
+    q.addEventListener('input', function(){
+      var v = this.value.trim();
+      var rows = document.querySelectorAll('#cashDebtTable tbody tr');
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].style.display = (!v || rows[i].innerText.indexOf(v) > -1) ? '' : 'none';
+      }
+    });
+  })();
+  </script>
+</div>
+<?php $cashDuePanel = ob_get_clean(); ?>
+
+<?php if ($ct === 'add'): ?>
+<?= $cashAddPanel ?>
+<?= $cashBalPanel ?>
+<?php elseif ($ct === 'adj'): ?>
+<?= $cashBalPanel ?>
+<?= $cashAdjPanel ?>
+<?php elseif ($ct === 'set'): ?>
+<?= $cashBalPanel ?>
+<?= $cashSetPanel ?>
+<?php elseif ($ct === 'due'): ?>
+<?= $cashBalPanel ?>
+<?= $cashDuePanel ?>
+<?php else: ?>
+<?= $cashBalPanel ?>
+<?= $cashLogPanel ?>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if (!$isShop || $kind === 'acc' || $kind === 'fix'): ?>
