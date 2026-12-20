@@ -58,6 +58,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           ->execute([$catId, $name, $nameEn, $sku, $desc, $descEn, $price, $offerPrice, $oldPrice, $img, $activeVal, $offerVal, $stockVal]);
         $id = (int)db()->lastInsertId();
       }
+      // أقسام إضافية (اختياري): المنتج يظهر في أكتر من قسم
+      $extras = array_map('intval', (array)($_POST['extra_cats'] ?? []));
+      $extras = array_values(array_unique(array_filter($extras, function ($c) use ($catId, $cats) {
+        return $c > 0 && $c !== (int)$catId && one_cat((int)$c, $cats);
+      })));
+      db()->prepare('DELETE FROM product_categories WHERE product_id=?')->execute([$id]);
+      $insE = db()->prepare('INSERT IGNORE INTO product_categories (product_id,category_id) VALUES (?,?)');
+      foreach ($extras as $ec) { $insE->execute([$id, $ec]); }
       // صور إضافية للمعرض
       $extra = $_FILES['images'] ?? null;
       if ($extra && isset($extra['name']) && is_array($extra['name'])) {
@@ -92,6 +100,7 @@ function one_cat(int $id, array $cats): bool { foreach ($cats as $c) if ((int)$c
 
 require __DIR__ . '/includes/header.php';
 $list = db()->query('SELECT p.*, c.name_ar AS cat_name FROM products p JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC')->fetchAll();
+if ($editing) { $editing['extra_cats'] = extra_cat_ids((int)$editing['id']); }
 $e = $editing ?: ['id' => 0, 'name_ar' => '', 'name_en' => '', 'desc_en' => '', 'sku' => '', 'offer_price' => null, 'old_price' => null, 'is_offer' => 0, 'category_id' => $cats[0]['id'] ?? 0, 'price' => '', 'desc_ar' => '', 'is_active' => 1, 'image' => null];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">تم الحفظ.</div><?php endif; ?>
@@ -112,6 +121,14 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'name_en' => '', 'desc_en' => '', 
         <select name="category_id">
           <?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$e['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= esc($c['name_ar']) ?></option><?php endforeach; ?>
         </select>
+      </label>
+      <label>أقسام إضافية (اختياري — المنتج يظهر فيها كمان)
+        <span style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">
+        <?php foreach ($cats as $c): if ((int)$c['id'] === (int)$e['category_id']) continue; ?>
+          <span style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="extra_cats[]" style="width:auto" value="<?= (int)$c['id'] ?>" <?= in_array((int)$c['id'], array_map('intval', $e['extra_cats'] ?? []), true) ? 'checked' : '' ?>> <?= esc($c['name_ar']) ?></span>
+        <?php endforeach; ?>
+        </span>
+        <span class="muted small">القسم الأساسي فوق، وأي قسم تختاره هنا يظهر فيه المنتج كمان من غير ما يتكرر في "كل المنتجات".</span>
       </label>
       <label>الكمية المتاحة<input type="number" step="1" min="0" name="stock" value="<?= (int)($e['stock'] ?? 1) ?>"><span class="muted small">0 يعني "خلص" والمنتج مينفعش يتطلب.</span></label>
       <label>السعر (ج.م)<input type="number" step="0.01" min="1" name="price" value="<?= esc($e['price']) ?>" required></label>
@@ -160,7 +177,7 @@ $e = $editing ?: ['id' => 0, 'name_ar' => '', 'name_en' => '', 'desc_en' => '', 
       <tr>
         <td style="width:64px"><img src="../<?= esc(product_image($p['image'])) ?>" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px"></td>
         <td><?= esc($p['name_ar']) ?><?php if (!empty($p['name_en'])): ?><br><span class="muted small" dir="ltr"><?= esc($p['name_en']) ?></span><?php endif; ?><?php if (!empty($p['sku'])): ?><br><span class="muted small">كود: <?= esc($p['sku']) ?></span><?php endif; ?></td>
-        <td><?= esc($p['cat_name']) ?></td>
+        <td><?= esc($p['cat_name']) ?><?php foreach (product_extra_cats((int)$p['id']) as $xc): ?><br><span class="badge" style="font-size:11px">+ <?= esc($xc['name_ar']) ?></span><?php endforeach; ?></td>
         <td><?= money($p['price']) ?></td>
         <td><?php $sk = (int)($p['stock'] ?? 1); ?><?php if ($sk > 0): ?><b><?= $sk ?></b><?php else: ?><span class="badge" style="background:#f4f4f4;color:#6b6b6b">خلص</span><?php endif; ?></td>
         <td><span class="badge <?= $p['is_active'] ? 'done' : 'canceled' ?>"><?= $p['is_active'] ? 'ظاهر' : 'مخفي' ?></span><?php if (!empty($p['is_offer'])): ?> <span class="badge">عرض</span><?php endif; ?></td>

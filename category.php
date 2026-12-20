@@ -10,12 +10,12 @@ require __DIR__ . '/includes/header.php';
 if (!$cat) { http_response_code(404); echo '<p class="muted">' . esc(L('القسم ده مش موجود.', 'This category was not found.')) . '</p>'; require __DIR__ . '/includes/footer.php'; exit; }
 $per = 10;
 $page = max(1, (int)($_GET['page'] ?? 1));
-$cnt = db()->prepare('SELECT COUNT(*) FROM products WHERE category_id=? AND is_active=1'); $cnt->execute([$cat['id']]);
+$cnt = db()->prepare('SELECT COUNT(*) FROM products WHERE is_active=1 AND (category_id=? OR id IN (SELECT product_id FROM product_categories WHERE category_id=?))'); $cnt->execute([$cat['id'], $cat['id']]);
 $total = (int)$cnt->fetchColumn();
 $pages = max(1, (int)ceil($total / $per));
 if ($page > $pages) $page = $pages;
 $off = ($page - 1) * $per;
-$ps = db()->prepare("SELECT * FROM products WHERE category_id=? AND is_active=1 ORDER BY id DESC LIMIT $per OFFSET $off"); $ps->execute([$cat['id']]);
+$ps = db()->prepare("SELECT * FROM products WHERE is_active=1 AND (category_id=? OR id IN (SELECT product_id FROM product_categories WHERE category_id=?)) ORDER BY id DESC LIMIT $per OFFSET $off"); $ps->execute([$cat['id'], $cat['id']]);
 $products = $ps->fetchAll();
 $qbase = 'category.php?slug=' . rawurlencode($cat['slug']);
 ?>

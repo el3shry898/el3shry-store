@@ -128,6 +128,22 @@ function cart_all_offers(): bool {
   foreach ($rows as $r) { if (!$r['is_active'] || !$r['is_offer']) return false; }
   return true;
 }
+function extra_cat_ids(int $pid): array {
+  static $cache = [];
+  if (isset($cache[$pid])) return $cache[$pid];
+  try { $st = db()->prepare('SELECT category_id FROM product_categories WHERE product_id=?'); $st->execute([$pid]);
+    $cache[$pid] = array_map('intval', array_column($st->fetchAll(), 'category_id'));
+  } catch (Throwable $e) { $cache[$pid] = []; }
+  return $cache[$pid];
+}
+function in_category_sql(string $alias = 'p'): string {
+  return "($alias.category_id=? OR $alias.id IN (SELECT product_id FROM product_categories WHERE category_id=?))";
+}
+function product_extra_cats(int $pid): array {
+  $ids = extra_cat_ids($pid); if (!$ids) return [];
+  $in = implode(',', array_map('intval', $ids));
+  try { return db()->query("SELECT * FROM categories WHERE id IN ($in) ORDER BY sort, id")->fetchAll(); } catch (Throwable $e) { return []; }
+}
 function product_image(?string $f): string { return $f && is_file(__DIR__ . '/../uploads/' . $f) ? 'uploads/' . rawurlencode($f) : 'img/placeholder.svg'; }
 
 // ---------- حالات الطلب ومتابعته ----------

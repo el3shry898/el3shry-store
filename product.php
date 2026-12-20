@@ -64,6 +64,9 @@ if (!$p) { http_response_code(404); echo '<p class="muted">' . esc(L('المنت
 $mainImg = $gallery ? $gallery[0] : null;
 ?>
 <a class="crumb" href="category.php?slug=<?= esc($p['cat_slug']) ?>">← <?= esc(is_en() && !empty($p['cat_name_en']) ? $p['cat_name_en'] : $p['cat_name']) ?></a>
+<?php foreach (product_extra_cats((int)$p['id']) as $xc): ?>
+<a class="crumb" href="category.php?slug=<?= esc($xc['slug']) ?>">· <?= esc(is_en() && !empty($xc['name_en']) ? $xc['name_en'] : $xc['name_ar']) ?></a>
+<?php endforeach; ?>
 <?php if (!$p['is_active']): ?><div class="preview-note"><?= esc(L('معاينة إدارية: المنتج ده مخفي عن المتجر لحد ما تحبه.', 'Admin preview: this product is hidden from the store until you publish it.')) ?></div><?php endif; ?>
 <div class="product-page">
   <div class="p-img">

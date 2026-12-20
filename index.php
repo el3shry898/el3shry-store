@@ -9,7 +9,7 @@ $pages = max(1, (int)ceil($total / $per));
 if ($page > $pages) $page = $pages;
 $off = ($page - 1) * $per;
 $new = db()->query("SELECT p.*, c.name_ar AS cat_name, c.name_en AS cat_name_en FROM products p JOIN categories c ON c.id=p.category_id WHERE p.is_active=1 ORDER BY p.id DESC LIMIT $per OFFSET $off")->fetchAll();
-$cats = db()->query('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id=c.id AND p.is_active=1) AS n FROM categories c WHERE c.is_active=1 ORDER BY c.sort, c.id')->fetchAll();
+$cats = db()->query('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.is_active=1 AND (p.category_id=c.id OR p.id IN (SELECT product_id FROM product_categories WHERE category_id=c.id))) AS n FROM categories c WHERE c.is_active=1 ORDER BY c.sort, c.id')->fetchAll();
 $pageTitle = setting('store_name', 'El3shry Store');
 require __DIR__ . '/includes/header.php';
 ?>
