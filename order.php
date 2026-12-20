@@ -41,6 +41,9 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
 ?>
 <div class="panel center">
   <h1><?= esc(L('تم استلام طلبك ✅', 'We received your order ✅')) ?></h1>
+  <?php if ($pendingPrice): ?>
+    <p class="ship-note" style="background:#fbf3da;border:1px solid #f0e0b8;border-radius:12px;padding:10px 12px;font-weight:700;color:#8a5a00;margin:8px 0">طلبك وصل المحل ✓ — مستني تسعير الخلطة. مش محتاج تدفع أي حاجة دلوقتي، وأول ما السعر يتحدد هنبعتهولك على واتساب وتقدر تدفع.</p>
+  <?php endif; ?>
   <div class="ordercode"><?= esc(L('رقم الطلب: ', 'Order number: ')) ?><b id="ocode"><?= esc($order['code']) ?></b></div>
   <p class="muted small" style="margin:2px 0 10px"><?= esc(L('احفظ رقم الطلب ده لمتابعة طلبك.', 'Keep this order number to track your order.')) ?></p>
   <p><button class="btn sm" type="button" onclick="var t=document.getElementById('ocode').innerText; if(navigator.clipboard){navigator.clipboard.writeText(t);} this.innerText=<?= esc(json_encode(L('اتنسخ ✓', 'Copied ✓'))) ?>;"><?= esc(L('انسخ رقم الطلب', 'Copy the order number')) ?></button></p>
@@ -63,7 +66,12 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
   <div class="sum">
     <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?><?= $pendingPrice ? ' <span class="muted small">' . esc(L('+ سعر الخلطة بعد التسعير', '+ the mix price once priced')) . '</span>' : '' ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
     <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?></span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني', 'Free')) ?></b></div>
-    <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b><?= money($order['total']) ?></b></span></div>
+    <?php if ($pendingPrice): ?>
+      <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي (الشحن بس، من غير سعر الخلطة): ', 'Provisional total (shipping only, without the mix price): ')) ?><b><?= money($order['total']) ?></b></span></div>
+      <p class="ship-note" style="color:#8a5a00;font-weight:700">ده مش الإجمالي النهائي — سعر الخلطة لسه بيتحدد، وهنبعتهولك على واتساب مع الإجمالي بعد التسعير.</p>
+    <?php else: ?>
+      <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b><?= money($order['total']) ?></b></span></div>
+    <?php endif; ?>
   </div>
   <?php if ($pendingPrice): ?>
     <div class="note-box" style="background:#fbf3da">
