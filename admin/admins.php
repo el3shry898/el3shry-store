@@ -102,6 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $rows = db()->query('SELECT * FROM admins ORDER BY is_owner DESC, id ASC')->fetchAll();
+// سجل النشاط: مين فتح أنهي قسم وامتى، ومين حفظ فيه
+$actRows = []; $lastBy = [];
+try {
+  foreach (db()->query('SELECT a.admin_id, a.section, a.action, a.ts, ad.name FROM admin_activity a JOIN admins ad ON ad.id=a.admin_id ORDER BY a.id DESC LIMIT 80') as $r) $actRows[] = $r;
+  foreach (db()->query('SELECT admin_id, MAX(ts) t FROM admin_activity GROUP BY admin_id') as $r) $lastBy[(int)$r['admin_id']] = (string)$r['t'];
+} catch (Throwable $e) {}
 
 // جدول الصلاحيات: قسم + اختيار (مفيش / مشاهدة بس / تعديل كامل)
 $permTable = function (array $cur): void {
@@ -199,6 +205,7 @@ require __DIR__ . '/includes/header.php';
           <b><?= esc($r['name']) ?></b>
           <?php if (!empty($r['username'])): ?><div class="muted small" dir="ltr" style="text-align:right">@<?= esc((string)$r['username']) ?></div><?php endif; ?>
           <?php if ($showEmail): ?><div class="muted small" dir="ltr" style="text-align:right"><?= esc($r['email']) ?></div><?php endif; ?>
+          <div class="muted small">آخر نشاط: <?= !empty($lastBy[(int)$r['id']]) ? esc(date('d/m/Y H:i', strtotime($lastBy[(int)$r['id']]))) : 'لسه' ?></div>
         </td>
         <td data-label="الموبايل"><?= !empty($r['phone']) ? '<span dir="ltr">' . esc($r['phone']) . '</span>' : '<span class="muted">—</span>' ?></td>
         <td data-label="الصلاحيات">
@@ -263,5 +270,26 @@ require __DIR__ . '/includes/header.php';
     <?php endforeach; ?>
     </tbody>
   </table>
+</div>
+<div class="panel">
+  <h2>سجل نشاط المدراء</h2>
+  <p class="muted small" style="margin:-6px 0 12px">مين فتح أنهي قسم وامتى، ومين حفظ فيه. الفتح بيتسجل مرة كل ١٠ دقايق لكل قسم، وكل حفظ بيتسجل لوحده — عشان تعرف مين بص على إيه.</p>
+  <?php if (!$actRows): ?>
+    <p class="muted">لسه مفيش نشاط متسجل.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>المدير</th><th>القسم</th><th>النوع</th><th>الوقت</th></tr></thead>
+    <tbody>
+    <?php foreach ($actRows as $ar): $secLbl = admin_sections()[(string)$ar['section']] ?? (string)$ar['section']; ?>
+      <tr>
+        <td data-label="المدير"><b><?= esc($ar['name']) ?></b></td>
+        <td data-label="القسم"><?= esc($secLbl) ?></td>
+        <td data-label="النوع"><?= ((string)$ar['action'] === 'save') ? '<b style="color:#1d6b1d">حفظ</b>' : 'فتح' ?></td>
+        <td data-label="الوقت" class="muted small"><?= esc(date('d/m/Y H:i', strtotime((string)$ar['ts']))) ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

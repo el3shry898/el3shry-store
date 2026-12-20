@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'del')
 $done = trim($_GET['done'] ?? '');
 $fail = !empty($_GET['fail']);
 $list = backup_list();
+$canExport = admin_perm('settings') === 'edit';
 $key = setting('backup_key', '');
 if ($key === '') {
   $key = bin2hex(random_bytes(12));
@@ -50,8 +51,12 @@ require __DIR__ . '/includes/header.php';
           <td data-label="التاريخ"><?= esc($b['time']) ?></td>
           <td data-label="الحجم"><?= number_format($b['size'] / 1024, 0) ?> ك.ب</td>
           <td data-label="تحميل">
+            <?php if ($canExport): ?>
             <a class="btn sm" href="backup-file.php?f=<?= esc(urlencode($b['name'])) ?>">تحميل</a>
             <form method="post" class="inline" onsubmit="return confirm('تحذف النسخة دي؟')"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="del"><input type="hidden" name="file" value="<?= esc($b['name']) ?>"><button class="btn sm danger">حذف</button></form>
+            <?php else: ?>
+            <span class="muted small">التحميل متاح للتعديل الكامل بس</span>
+            <?php endif; ?>
           </td>
         </tr>
       <?php endforeach; ?>
@@ -62,7 +67,11 @@ require __DIR__ . '/includes/header.php';
 <div class="panel">
   <h2>نسخة تلقائية</h2>
   <p class="muted small">لو عايز النسخة تتاخد لوحدها كل يوم، استخدم الرابط ده من أي خدمة جدولة (cron) خارجية. الرابط بيعمل نسخة واحدة كل ما يتفتح:</p>
+  <?php if ($canExport): ?>
   <p><code style="word-break:break-all"><?= esc(base_url() . 'backup-cron.php?key=' . $key) ?></code></p>
+  <?php else: ?>
+  <p class="muted small">الرابط السري للنسخة التلقائية بيظهر لصاحب المتجر وللحسابات اللي عندها «تعديل كامل» على الإعدادات بس.</p>
+  <?php endif; ?>
   <p class="muted small">الملفات محفوظة في مجلد مقفول (مش متاح من المتصفح)، والتحميل بيتم من هنا للأدمن بس.</p>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>

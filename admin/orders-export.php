@@ -2,6 +2,7 @@
 // تصدير كل الطلبات CSV — للأدمن بس
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_export_allowed();
 $rows = db()->query("SELECT * FROM orders ORDER BY id DESC")->fetchAll();
 $items = [];
 foreach (db()->query("SELECT * FROM order_items")->fetchAll() as $it) {

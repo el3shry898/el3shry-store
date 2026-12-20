@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_export_allowed();
 require_once __DIR__ . '/../includes/backup.php';
 $f = basename((string)($_GET['f'] ?? ''));
 $path = backup_dir() . '/' . $f;

@@ -28,6 +28,18 @@ function db(): PDO {
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_owner TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN last_login DATETIME NULL"); } catch (Throwable $e) {}
+  // سجل نشاط المدراء: مين فتح أنهي قسم وامتى، ومين حفظ فيه
+  try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS admin_activity (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      admin_id INT NOT NULL,
+      section VARCHAR(20) NOT NULL,
+      action VARCHAR(10) NOT NULL DEFAULT 'view',
+      path VARCHAR(60) NULL,
+      ip VARCHAR(45) NULL,
+      ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX (admin_id, ts), INDEX (ts)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  } catch (Throwable $e) {}
   try {
     if ((int)$pdo->query('SELECT COUNT(*) c FROM admins WHERE is_owner=1')->fetch()['c'] === 0) {
       $pdo->exec('UPDATE admins SET is_owner=1, role=\'editor\' ORDER BY id ASC LIMIT 1');

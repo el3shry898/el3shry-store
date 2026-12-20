@@ -134,6 +134,26 @@ function require_admin(): array {
     'is_owner' => (int)($row['is_owner'] ?? 0),
     'perms' => (string)($row['perms'] ?? ''),
   ];
+  // سجل النشاط: مين فتح أنهي قسم وامتى (مرة كل ١٠ دقايق لكل قسم) + كل حفظ
+  static $loggedThisRequest = false;
+  if (!$loggedThisRequest) {
+    $loggedThisRequest = true;
+    try {
+      $secLog = admin_section() ?? 'dash';
+      $actLog = $_SERVER['REQUEST_METHOD'] === 'POST' ? 'save' : 'view';
+      $fresh = true;
+      if ($actLog === 'view') {
+        $stL = db()->prepare('SELECT ts FROM admin_activity WHERE admin_id=? AND section=? ORDER BY id DESC LIMIT 1');
+        $stL->execute([(int)$row['id'], $secLog]);
+        $lt = $stL->fetchColumn();
+        $fresh = !$lt || (strtotime((string)$lt) < time() - 600);
+      }
+      if ($fresh) {
+        db()->prepare('INSERT INTO admin_activity (admin_id,section,action,path,ip) VALUES (?,?,?,?,?)')
+          ->execute([(int)$row['id'], $secLog, $actLog, substr(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), 0, 60), substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+      }
+    } catch (Throwable $e) {}
+  }
   // الصلاحيات بتتنفذ هنا من السيرفر: صفحة مش متاحة = رفض، وحفظ في قسم «مشاهدة بس» = رفض
   $sec = admin_section();
   if ($sec !== null && $sec !== 'admins') {
@@ -147,6 +167,26 @@ function require_admin(): array {
     }
   }
   return $_SESSION['admin'];
+}
+
+// التصدير والتنزيل (CSV / نسخة احتياطية / ملفات) ممنوع لحساب «مشاهدة بس»
+function require_export_allowed(): void {
+  $a = admin_user();
+  if (!$a) { header('Location: login.php'); exit; }
+  if (!empty($a['is_owner'])) return;
+  $sec = admin_section();
+  if (admin_perm((string)$sec) !== 'edit') {
+    admin_forbidden('التنزيل والتصدير مش مسموح', 'حسابك «مشاهدة بس» على القسم ده، فمينفعش تنزّل نسخة أو تصدّر بيانات. كلّم صاحب المتجر لو محتاج الصلاحية.');
+  }
+}
+
+// هل الحساب الحالي «مشاهدة بس» على القسم اللي هو فيه؟
+function admin_view_only_here(): bool {
+  $a = admin_user();
+  if (!$a || !empty($a['is_owner'])) return false;
+  $sec = admin_section();
+  if ($sec === null) return false;
+  return admin_perm($sec) === 'view';
 }
 
 function require_owner(): array {

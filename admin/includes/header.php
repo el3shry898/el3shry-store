@@ -122,7 +122,25 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
   <main class="admin-main">
     <h1 class="page-title"><?= esc($title) ?></h1>
     <?php if (!admin_can_edit_here()): ?>
-    <div class="alert" style="background:#fff8e6;border-color:#f0dca8;color:#7a5a10"><b>حسابك للمشاهدة بس.</b> تقدر تشوف الصفحات والأرقام والطلبات، بس مش تقدر تحفظ أو تعدّل أو تحذف.</div>
+    <div class="alert" style="background:#fff8e6;border-color:#f0dca8;color:#7a5a10"><b>حسابك للمشاهدة بس.</b> تقدر تشوف الصفحات والأرقام والطلبات، بس مش تقدر تحفظ أو تعدّل أو تحذف — والنزّل والتصدير والطباعة مقفولين.</div>
+    <style>
+    body.nocopy, body.nocopy *{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none}
+    body.nocopy img{-webkit-user-drag:none;user-drag:none}
+    @media print{ body.nocopy{display:none !important} }
+    </style>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      document.body.classList.add('nocopy');
+      document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+      document.addEventListener('copy', function (e) { e.preventDefault(); });
+      document.addEventListener('cut', function (e) { e.preventDefault(); });
+      document.addEventListener('keydown', function (e) {
+        var k = (e.key || '').toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && ['c','x','p','s','a','u'].indexOf(k) !== -1) { e.preventDefault(); return false; }
+      });
+    });
+    </script>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('form').forEach(function (f) {

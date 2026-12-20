@@ -438,7 +438,11 @@ if ($order):
   </div>
 
   <div class="panel">
+    <?php if (admin_perm('orders') === 'edit'): ?>
     <p style="margin:0 0 10px"><a class="btn sm" href="orders-export.php">تصدير الطلبات (CSV)</a> <span class="muted small">نسخة كاملة من كل الطلبات تفتحها على إكسل.</span></p>
+    <?php else: ?>
+    <p class="muted small" style="margin:0 0 10px">تصدير الطلبات (CSV) متاح لصاحب المتجر وللحسابات اللي عندها «تعديل كامل» على الطلبات بس.</p>
+    <?php endif; ?>
     <?php if (!$rows): ?>
       <p class="muted">لسه مفيش طلبات.</p>
     <?php else: ?>
