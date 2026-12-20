@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'exec'
         $pending = null;
       } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $err = 'حصل خطأ في النص، ومفيش أي حاجة اتغيرت. النسخة الأوتوماتيك اتعملت: ' . $snap['file'];
+        $err = 'حصل خطأ في النص، ومفيش أي حاجة اتغيرت. النسخة الأوتوماتيك اتعملت: ' . $snap['file'] . ' — التفاصيل: ' . $e->getMessage();
       }
       if ($err !== '' && $pending) $preview = restore_preview_from($pending);
     }
