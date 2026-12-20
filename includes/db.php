@@ -37,8 +37,9 @@ function db(): PDO {
       action VARCHAR(10) NOT NULL DEFAULT 'view',
       path VARCHAR(60) NULL,
       ip VARCHAR(45) NULL,
-      ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      ts DATETIME NOT NULL,
       INDEX (admin_id, ts), INDEX (ts)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("ALTER TABLE admin_activity MODIFY ts DATETIME NOT NULL");
   } catch (Throwable $e) {}
   try {
     if ((int)$pdo->query('SELECT COUNT(*) c FROM admins WHERE is_owner=1')->fetch()['c'] === 0) {

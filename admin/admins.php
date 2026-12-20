@@ -280,7 +280,7 @@ require __DIR__ . '/includes/header.php';
   <table class="table cards">
     <thead><tr><th>المدير</th><th>القسم</th><th>النوع</th><th>الوقت</th></tr></thead>
     <tbody>
-    <?php foreach ($actRows as $ar): $secLbl = admin_sections()[(string)$ar['section']] ?? (string)$ar['section']; ?>
+    <?php foreach ($actRows as $ar): $secLbl = admin_sections()[(string)$ar['section']] ?? (((string)$ar['section'] === 'admins') ? 'المدراء' : (string)$ar['section']); ?>
       <tr>
         <td data-label="المدير"><b><?= esc($ar['name']) ?></b></td>
         <td data-label="القسم"><?= esc($secLbl) ?></td>

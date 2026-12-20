@@ -145,12 +145,13 @@ function require_admin(): array {
       if ($actLog === 'view') {
         $stL = db()->prepare('SELECT ts FROM admin_activity WHERE admin_id=? AND section=? ORDER BY id DESC LIMIT 1');
         $stL->execute([(int)$row['id'], $secLog]);
-        $lt = $stL->fetchColumn();
-        $fresh = !$lt || (strtotime((string)$lt) < time() - 600);
+        $lt = (string)($stL->fetchColumn() ?: '');
+        // بنقارن نص الوقت المخزّن (بتوقيت القاهرة) بوقت دلوقتي — مقارنة نصية على DATETIME
+        $fresh = ($lt === '' || $lt < date('Y-m-d H:i:s', time() - 600));
       }
       if ($fresh) {
-        db()->prepare('INSERT INTO admin_activity (admin_id,section,action,path,ip) VALUES (?,?,?,?,?)')
-          ->execute([(int)$row['id'], $secLog, $actLog, substr(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), 0, 60), substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+        db()->prepare('INSERT INTO admin_activity (admin_id,section,action,path,ip,ts) VALUES (?,?,?,?,?,?)')
+          ->execute([(int)$row['id'], $secLog, $actLog, substr(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), 0, 60), substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45), date('Y-m-d H:i:s')]);
       }
     } catch (Throwable $e) {}
   }
