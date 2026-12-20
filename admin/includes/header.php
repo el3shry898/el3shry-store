@@ -122,6 +122,9 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
     <?php if (!empty(admin_user()['is_owner'])): ?>
     <a class="<?= $active === 'admins' ? 'active' : '' ?>" href="admins.php">المدراء</a>
     <?php endif; ?>
+    <?php if (!empty(admin_user()['is_owner'])): ?>
+    <a class="<?= $active === 'restore' ? 'active' : '' ?>" href="restore.php">رجوع النسخة</a>
+    <?php endif; ?>
     <a href="logout.php">تسجيل الخروج</a>
   </aside>
   <main class="admin-main">

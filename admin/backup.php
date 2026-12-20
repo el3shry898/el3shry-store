@@ -38,6 +38,11 @@ require __DIR__ . '/includes/header.php';
   <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="run"><button class="btn primary">اعمل نسخة احتياطية</button></form>
 </div>
 <div class="panel">
+  <h2>رجوع النسخة</h2>
+  <p class="muted small">لو احتجت ترجع بيانات المتجر لنسخة قديمة، من صفحة «رجوع النسخة» — بمعاينة قبل التنفيذ، ونسخة أوتوماتيك من الوضع الحالي قبل أي تغيير.</p>
+  <?php if (!empty($a['is_owner'])): ?><a class="btn sm" href="restore.php">رجوع النسخة</a><?php endif; ?>
+</div>
+<div class="panel">
   <h2>النسخ الموجودة</h2>
   <?php if (!$list): ?>
     <p class="muted">لسه مفيش نسخ.</p>
