@@ -99,7 +99,7 @@ $pageTitle = L('إتمام الطلب', 'Checkout');
 require __DIR__ . '/includes/header.php';
 ?>
 <h1 class="page-title"><?= esc(L('إتمام الطلب', 'Checkout')) ?></h1>
-<?php if ($errors): ?><div class="alert"><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div><?php endif; ?>
+<?php if ($errors): ?><div class="alert" id="errBox" style="border-width:2px"><b style="display:block;margin-bottom:6px">الطلب لسه ماتسجلش — صلّح اللي تحت ده الأول:</b><?php foreach ($errors as $e): ?><div><?= esc($e) ?></div><?php endforeach; ?></div><?php endif; ?>
 <form method="post" class="checkout" enctype="multipart/form-data">
   <section class="panel">
     <h2><?= esc(L('بيانات التوصيل', 'Delivery details')) ?></h2>
@@ -141,6 +141,7 @@ require __DIR__ . '/includes/header.php';
       <div class="sum-row cod-only" id="depRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('مقدم الشحن (فودافون كاش)', 'Shipping deposit (Vodafone Cash)')) ?></span><b id="depVal"><?= money($codDep) ?></b></div>
       <div class="sum-row cod-only" id="dueRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('الباقي عند الاستلام', 'Remainder on delivery')) ?></span><b id="dueVal"><?= money($codDue) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary"><?= esc(L('تأكيد الطلب', 'Confirm the order')) ?></button></div>
+      <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول، وبعدها اضغط «تأكيد الطلب» تاني.</p><?php endif; ?>
     </div>
     <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>"><?= esc(L('الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.', 'Shipping is free on this order, so there is no deposit — you pay the total in cash to the courier on delivery.')) ?></p>
     <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
@@ -181,6 +182,12 @@ require __DIR__ . '/includes/header.php';
 })();
 </script>
 <?php require __DIR__ . '/includes/footer.php'; ?>
+<script>
+(function () {
+  var eb = document.getElementById('errBox');
+  if (eb) { try { eb.scrollIntoView({ block: 'center' }); } catch (e) { window.scrollTo(0, 0); } }
+})();
+</script>
 <script>
 (function () {
   function done(btn) { var t = btn.textContent; btn.textContent = <?= json_encode(L('تم النسخ ✓', 'Copied ✓')) ?>; setTimeout(function () { btn.textContent = t; }, 1800); }
