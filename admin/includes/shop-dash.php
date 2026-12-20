@@ -154,14 +154,14 @@ $neg = function ($v) { return $v < 0 ? ' style="color:#c02626"' : ''; };
   <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
   <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
   <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
-  <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
+  <div class="stat"><b><?= (int)$acc['q'] ?></b><span>عدد القطع المباعة في الشهر</span></div>
 </div>
 <p class="shop-row-label">الصيانة — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
   <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
   <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
-  <div class="stat"><b><?= money($profitM) ?></b><span>إجمالي الربح</span></div>
+  <div class="stat"><b><?= (int)$fix['q'] ?></b><span>عدد القطع المباعة في الشهر</span></div>
 </div>
 <?php endif; ?>
 
@@ -169,9 +169,6 @@ $neg = function ($v) { return $v < 0 ? ' style="color:#c02626"' : ''; };
 <p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-  <div class="stat"><b<?= $neg($netM) ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
-  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
-  <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>عدد القطع المباعة في الشهر</span></div>
 </div>
 <?php endif; ?>
 
