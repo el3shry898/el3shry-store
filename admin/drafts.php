@@ -190,7 +190,7 @@ $stLink = function (string $k) use ($st, $cat) {
 
   <?php if (!empty($dupOf)): ?>
   <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00">
-    <b><?= count($dupOf) ?></b> مسودة في القائمة دي منتجها منشور بالفعل في المتجر — كل واحدة عليها تنبيه بلينك المنتج.
+    <b><?= count($dupOf) ?></b> مسودة في القائمة دي عليها علامة «تم النشر مسبقاً» — المنتج بتاعها موجود في المتجر بالفعل.
   </div>
   <?php endif; ?>
 
@@ -233,10 +233,11 @@ $stLink = function (string $k) use ($st, $cat) {
       <div class="panel" style="background:<?= $isPub ? '#f3f8f4' : ($dupPid ? '#fdf6e9' : '#faf8f4') ?>">
         <?php if ($dupPid): ?>
           <div class="alert" style="background:#fff7e6;border-color:#f0d9a0;color:#7a5b00;margin:0 0 10px">
-            <b>⚠️ المنتج ده منشور بالفعل في المتجر.</b>
+            <span class="badge" style="background:#7a5b00;color:#fff;font-weight:700">تم النشر مسبقاً</span>
+            <b style="margin-inline-start:6px">المنتج ده موجود في المتجر بالفعل.</b>
             <a class="ulink" href="products.php?edit=<?= $dupPid ?>">افتح المنتج رقم <?= $dupPid ?> في الأدمن</a> ·
             <a class="ulink" href="../product.php?id=<?= $dupPid ?>" target="_blank" rel="noopener">شوفه في المتجر</a>
-            <span class="muted small" style="display:block;margin-top:4px">ده تنبيه بس — مفيش حاجة بتتحذف أو بتتشال من المتجر.</span>
+            <span class="muted small" style="display:block;margin-top:4px">ده مجرد تنبيه — المسودة بتتضاف عادي، ومفيش حاجة بتتحذف أو بتتشال من المتجر.</span>
           </div>
         <?php endif; ?>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
@@ -304,7 +305,7 @@ $stLink = function (string $k) use ($st, $cat) {
               <input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
               <input type="hidden" name="cat" value="<?= esc($cat) ?>">
               <input type="hidden" name="st" value="<?= esc($st) ?>">
-              <label>اسم المنتج<input name="title" value="<?= esc($d['title']) ?>" required></label>
+              <label>اسم المنتج<?php if ($dupPid): ?> <span class="badge" style="background:#fff7e6;color:#7a5b00;border:1px solid #f0d9a0">تم النشر مسبقاً</span><?php endif; ?><input name="title" value="<?= esc($d['title']) ?>" required></label>
               <label>اسم المنتج بالإنجليزي<input name="title_en" dir="ltr" value="<?= esc((string)($d['title_en'] ?? '')) ?>"></label>
               <label>الوصف<textarea name="description" rows="4"><?= esc((string)$d['description']) ?></textarea></label>
               <label>الوصف بالإنجليزي<textarea name="desc_en" rows="4" dir="ltr"><?= esc((string)($d['desc_en'] ?? '')) ?></textarea></label>
