@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '')
   $qty  = max(1, min(5, (int)($_POST['qty'] ?? 1)));
   $row = null;
   foreach ($pfMixes as $m) { if ((int)$m['id'] === $mid) { $row = $m; break; } }
-  if (!$row) $mixErr = 'اختار الخلطة الأول.';
+  if (!$row) $mixErr = 'اختار نوع البرفان الأول.';
   elseif (!isset($pfSizeKeys[$size]) || $row[$size] === null) $mixErr = 'اختار الحجم أو التيستر المتاح للخلطة دي.';
   else {
     cart_add_custom('برفان تركيب — ' . $row['name'], (float)$row[$size], $qty, ['mix' => (string)$row['name'], 'size' => $pfSizeKeys[$size]]);
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '')
   $customVal = trim((string)($_POST['custom_mix'] ?? ''));
   $csize = trim((string)($_POST['custom_size'] ?? ''));
   $cqty  = max(1, min(5, (int)($_POST['custom_qty'] ?? 1)));
-  if (mb_strlen($customVal) < 3) $customErr = 'اكتب الخلطة اللي عايزها (٣ حروف على الأقل).';
+  if (mb_strlen($customVal) < 3) $customErr = 'اكتب نوع برفانك المفضل (٣ حروف على الأقل).';
   elseif (!isset($pfSizeKeys[$csize])) $customErr = 'اختار الحجم أو التيستر.';
   else {
     cart_add_custom('برفان تركيب — ' . $customVal, 0.0, $cqty, ['mix' => $customVal, 'size' => $pfSizeKeys[$csize], 'pending' => 1]);
@@ -136,7 +136,7 @@ require __DIR__ . '/includes/header.php';
   <?php else: ?>
     <div class="pf-note" style="margin:0 0 18px">
       <b style="font-size:1.05rem">برفانات تركيب — على مزاجك</b>
-      <p class="muted small" style="margin:6px 0 0">اختار الخلطة، بعدها اختار الحجم أو التيستر، والسعر يظهر لوحده. التيستر للتجربة قبل ما تطلب الحجم الكبير.</p>
+      <p class="muted small" style="margin:6px 0 0">اختار نوع البرفان، بعدها اختار الحجم أو التيستر، والسعر يظهر لوحده. التيستر للتجربة قبل ما تطلب الحجم الكبير.</p>
     </div>
     <div class="pf-mix-grid">
       <?php foreach ($pfMixes as $m): ?>
@@ -162,8 +162,8 @@ require __DIR__ . '/includes/header.php';
       <input type="hidden" name="mix_id" id="pf-mix-id" value="0">
       <input type="hidden" name="size" id="pf-size" value="">
       <div>
-        <b style="font-size:1.05rem" id="pf-sel">اختار الخلطة من فوق</b>
-        <p class="muted small" style="margin:6px 0 0" id="pf-hint">اضغط على الخلطة اللي عايزها، وبعدها هتظهر لك الأحجام وأسعارها.</p>
+        <b style="font-size:1.05rem" id="pf-sel">اختار نوع البرفان من فوق</b>
+        <p class="muted small" style="margin:6px 0 0" id="pf-hint">اضغط على النوع اللي عايزه، وبعدها هتظهر لك الأحجام وأسعارها.</p>
       </div>
       <div id="pf-chips" class="pf-chips"></div>
       <div class="pf-row">
@@ -181,13 +181,13 @@ require __DIR__ . '/includes/header.php';
   <?php endif; ?>
 
   <div class="pf-note" id="pf-custom" style="margin:18px 0 0">
-    <b style="font-size:1.05rem">مش لاقي خلطتك؟ اكتبها بنفسك</b>
-    <p class="muted small" style="margin:6px 0 0">اكتب الخلطة اللي عايزها بكلامك واختار الحجم أو التيستر. مفيش سعر هنا — بنجهّزها وبنحدد سعرها ونبعتهولك، وبعدها تقدر تدفع.</p>
+    <b style="font-size:1.05rem">مش لاقي نوعك المفضل؟ اكتبه بنفسك</b>
+    <p class="muted small" style="margin:6px 0 0">اكتب نوع برفانك المفضل بكلامك واختار الحجم أو التيستر. مفيش سعر هنا — بنجهّزه وبنحدد سعره ونبعتهولك، وبعدها تقدر تدفع.</p>
     <form method="post" action="#pf-mix" style="display:grid;gap:14px;margin-top:14px">
       <input type="hidden" name="pf_action" value="custom">
       <div>
-        <label for="pf-custom-mix">الخلطة اللي عايزها</label>
-        <input id="pf-custom-mix" name="custom_mix" maxlength="80" value="<?= esc($customVal) ?>" placeholder="مثال: خلطة عود ومسك، حلو وثقيل" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff">
+        <label for="pf-custom-mix">نوع برفانك المفضل</label>
+        <input id="pf-custom-mix" name="custom_mix" maxlength="80" value="<?= esc($customVal) ?>" placeholder="مثال: عود ومسك، حلو وثقيل" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff">
       </div>
       <div>
         <label>الحجم أو التيستر</label>

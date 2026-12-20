@@ -42,7 +42,7 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
 <div class="panel center">
   <h1><?= esc(L('تم استلام طلبك ✅', 'We received your order ✅')) ?></h1>
   <?php if ($pendingPrice): ?>
-    <p class="ship-note" style="background:#fbf3da;border:1px solid #f0e0b8;border-radius:12px;padding:10px 12px;font-weight:700;color:#8a5a00;margin:8px 0">طلبك وصل المحل ✓ — مستني تسعير الخلطة. مش محتاج تدفع أي حاجة دلوقتي، وأول ما السعر يتحدد هنبعتهولك على واتساب وتقدر تدفع.</p>
+    <p class="ship-note" style="background:#fbf3da;border:1px solid #f0e0b8;border-radius:12px;padding:10px 12px;font-weight:700;color:#8a5a00;margin:8px 0">طلبك وصل المحل ✓ — مستني تسعير البرفان. مش محتاج تدفع أي حاجة دلوقتي، وأول ما السعر يتحدد هنبعتهولك على واتساب وتقدر تدفع.</p>
   <?php endif; ?>
   <div class="ordercode"><?= esc(L('رقم الطلب: ', 'Order number: ')) ?><b id="ocode"><?= esc($order['code']) ?></b></div>
   <p class="muted small" style="margin:2px 0 10px"><?= esc(L('احفظ رقم الطلب ده لمتابعة طلبك.', 'Keep this order number to track your order.')) ?></p>
@@ -64,11 +64,11 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
     </tbody>
   </table>
   <div class="sum">
-    <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?><?= $pendingPrice ? ' <span class="muted small">' . esc(L('+ سعر الخلطة بعد التسعير', '+ the mix price once priced')) . '</span>' : '' ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
+    <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?><?= $pendingPrice ? ' <span class="muted small">' . esc(L('+ سعر البرفان بعد التسعير', '+ the mix price once priced')) . '</span>' : '' ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
     <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?></span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني', 'Free')) ?></b></div>
     <?php if ($pendingPrice): ?>
-      <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي (الشحن بس، من غير سعر الخلطة): ', 'Provisional total (shipping only, without the mix price): ')) ?><b><?= money($order['total']) ?></b></span></div>
-      <p class="ship-note" style="color:#8a5a00;font-weight:700">ده مش الإجمالي النهائي — سعر الخلطة لسه بيتحدد، وهنبعتهولك على واتساب مع الإجمالي بعد التسعير.</p>
+      <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي (الشحن بس، من غير سعر البرفان): ', 'Provisional total (shipping only, without the mix price): ')) ?><b><?= money($order['total']) ?></b></span></div>
+      <p class="ship-note" style="color:#8a5a00;font-weight:700">ده مش الإجمالي النهائي — سعر البرفان لسه بيتحدد، وهنبعتهولك على واتساب مع الإجمالي بعد التسعير.</p>
     <?php else: ?>
       <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b><?= money($order['total']) ?></b></span></div>
     <?php endif; ?>
@@ -76,7 +76,7 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
   <?php if ($pendingPrice): ?>
     <div class="note-box" style="background:#fbf3da">
       <b><?= esc(L('الطلب مستني تسعير', 'This order is waiting for a price')) ?></b>
-      <p style="margin:6px 0 0"><?= esc(L('الخلطة اللي طلبتها بنجهّزها وبنحدد سعرها. مش محتاج تدفع أي حاجة دلوقتي — هنبعتلك السعر على واتساب، وأول ما يوصلك تقدر تدفع من هنا.', 'We are preparing your mix and setting its price. Nothing to pay now — we will send you the price on WhatsApp, and you can pay from here as soon as it arrives.')) ?></p>
+      <p style="margin:6px 0 0"><?= esc(L('نوع البرفان اللي طلبته بنجهّزه وبنحدد سعره. مش محتاج تدفع أي حاجة دلوقتي — هنبعتلك السعر على واتساب، وأول ما يوصلك تقدر تدفع من هنا.', 'We are preparing your mix and setting its price. Nothing to pay now — we will send you the price on WhatsApp, and you can pay from here as soon as it arrives.')) ?></p>
     </div>
   <?php elseif ($wasPriced): ?>
     <div class="note-box" style="background:#eef7f0">

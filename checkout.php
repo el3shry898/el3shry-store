@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!empty($it['custom'])) {
         $m = is_array($it['meta'] ?? null) ? $it['meta'] : [];
         $bits = [];
-        if (!empty($m['mix'])) $bits[] = 'الخلطة: ' . $m['mix'];
+        if (!empty($m['mix'])) $bits[] = 'نوع برفانك المفضل: ' . $m['mix'];
         if (!empty($m['size'])) $bits[] = 'الحجم: ' . $m['size'];
         $itemNote = $bits ? mb_substr(implode(' — ', $bits), 0, 200) : null;
       }
@@ -124,14 +124,14 @@ require __DIR__ . '/includes/header.php';
     <h2><?= esc(L('الدفع', 'Payment')) ?></h2>
     <div class="note-box" style="background:#fbf3da;border:1px solid #f0e0b8">
       <b style="font-size:1.05rem">مفيش دفع دلوقتي — الطلب مستني تسعير</b>
-      <p style="margin:8px 0 0">الخلطة اللي كتبتها لسه بيتحدد سعرها. مش مطلوب منك أي طريقة دفع ولا صورة إيصال دلوقتي. أول ما السعر يبقى جاهز هنبعتهولك على واتساب مع الإجمالي النهائي، وبعدها تختار تدفع فودافون كاش أو كاش للمندوب.</p>
+      <p style="margin:8px 0 0">نوع البرفان اللي كتبته لسه بيتحدد سعره. مش مطلوب منك أي طريقة دفع ولا صورة إيصال دلوقتي. أول ما السعر يبقى جاهز هنبعتهولك على واتساب مع الإجمالي النهائي، وبعدها تختار تدفع فودافون كاش أو كاش للمندوب.</p>
     </div>
     <?php $shipNowP = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
-      <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?> <span class="muted small"><?= esc(L('+ سعر الخلطة بعد التسعير', '+ the mix price once priced')) ?></span></span><b><?= money($cart['total']) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?> <span class="muted small"><?= esc(L('+ سعر البرفان بعد التسعير', '+ the mix price once priced')) ?></span></span><b><?= money($cart['total']) ?></b></div>
       <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govNameP"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipValP"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNowP) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي: ', 'Provisional total: ')) ?><b id="grandValP"><?= money($cart['total'] + $shipNowP) ?></b></span><button class="btn primary"><?= esc(L('إرسال الطلب', 'Send the order')) ?></button></div>
-      <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر الخلطة لسه بيتحدد، ومش هتدفع أي حاجة قبل ما توصلك رسالة بالسعر.</p>
+      <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر البرفان لسه بيتحدد، ومش هتدفع أي حاجة قبل ما توصلك رسالة بالسعر.</p>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول.</p><?php endif; ?>
     </div>
   </section>
