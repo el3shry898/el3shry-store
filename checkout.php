@@ -5,12 +5,14 @@ require_once __DIR__ . '/includes/lang.php';
 start_session();
 $cart = cart_items();
 if (!$cart['items']) { header('Location: cart.php'); exit; }
+// المحافظة بتتحدد في السلة الأول، والشحن بيتحسب عليها
+if (empty($_SESSION['gov']) || !isset(shipping_map()[$_SESSION['gov']])) { header('Location: cart.php?nogov=1'); exit; }
 $hasPending = false;
 foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta']['pending'])) { $hasPending = true; break; } }
 $errors = [];
 $allOffers = ship_free($cart['total']);
 $fees = shipping_map();
-$old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => 'cairo', 'extra' => '', 'pay_method' => 'vodafone'];
+$old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => (string)$_SESSION['gov'], 'extra' => '', 'pay_method' => 'vodafone'];
 list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0)), $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0));
 if ($hasPending) { $codDep = 0.0; $codDue = 0.0; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if ($old['phone2'] !== '' && !preg_match('/^0?1[0-9]{9}$/', preg_replace('/\s+/', '', $old['phone2']))) $errors[] = L('الرقم التاني مش صحيح (مثال: 01012345678) أو سيبه فاضي.', 'The second number is not valid (example: 01012345678), or leave it empty.');
   if (mb_strlen($old['address']) < 10) $errors[] = L('اكتب العنوان بالتفصيل.', 'Write the address in detail.');
   if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = L('اختار المحافظة.', 'Choose the governorate.');
+  else $_SESSION['gov'] = $old['governorate'];
   if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = L('اختار طريقة الدفع.', 'Choose the payment method.');
   $ship = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0);
   $grand = $cart['total'] + $ship;

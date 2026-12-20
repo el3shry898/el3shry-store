@@ -16,6 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   if ($action === 'remove') cart_remove((string)($_POST['key'] ?? ''));
   if ($action === 'qty') cart_set_qty((string)($_POST['key'] ?? ''), (int)($_POST['qty'] ?? 0));
+  if ($action === 'gov') {
+    $g = (string)($_POST['gov'] ?? '');
+    if ($g !== '' && isset(shipping_map()[$g])) { $_SESSION['gov'] = $g; }
+    elseif ($g === '') { unset($_SESSION['gov']); }
+  }
   header('Location: cart.php'); exit;
 }
 $pageTitle = t('cart_title');
@@ -28,7 +33,36 @@ foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta'
 <?php if (!$cart['items']): ?>
   <p class="muted"><?= esc(t('cart_empty')) ?> <a class="ulink" href="index.php"><?= esc(t('continue')) ?></a></p>
 <?php else: ?>
+<?php
+$fees = shipping_map();
+$govKey = (string)($_SESSION['gov'] ?? '');
+if ($govKey !== '' && !isset($fees[$govKey])) $govKey = '';
+$thr = free_ship_threshold();
+$freeShip = ship_free($cart['total']);
+$shipFee = $govKey !== '' ? (float)$fees[$govKey] : null;
+$shipNow = $freeShip ? 0.0 : ($shipFee ?? 0.0);
+$grandNow = $cart['total'] + $shipNow;
+?>
+<?php if (!empty($_GET['nogov'])): ?>
+  <div class="alert" id="errBox" style="border-width:2px"><b>اختار المحافظة الأول</b> — الشحن بيتحسب على المحافظة، وبعدها تكمّل الطلب.</div>
+<?php endif; ?>
 <div class="panel">
+  <h2 style="margin-top:0">المحافظة</h2>
+  <p class="muted small" style="margin:-6px 0 10px">اختار محافظتك الأول عشان نحسب الشحن، وبعدها كمّل الطلب.</p>
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:0 0 14px">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="gov">
+    <label style="flex:1 1 240px;font-weight:700">محافظتك
+      <select name="gov" id="cartGov" onchange="this.form.submit()" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff">
+        <option value="">— اختار المحافظة —</option>
+        <?php foreach (GOVS as $g): ?><option value="<?= esc($g[0]) ?>"<?= $govKey === $g[0] ? ' selected' : '' ?>><?= esc(gov_name($g[0])) ?> — <?= money($fees[$g[0]] ?? 0) ?></option><?php endforeach; ?>
+      </select>
+    </label>
+    <button class="btn">حفظ المحافظة</button>
+  </form>
+  <?php if ($govKey !== ''): ?>
+    <p class="ship-note free" style="margin:0 0 14px">الشحن لمحافظة <?= esc(gov_name($govKey)) ?>: <b><?= $freeShip ? 'مجاني' : money($shipFee) ?></b></p>
+  <?php endif; ?>
   <table class="table">
     <thead><tr><th><?= esc(L('المنتج','Product')) ?></th><th><?= esc(t('price')) ?></th><th><?= esc(L('الكمية','Qty')) ?></th><th><?= esc(t('total')) ?></th><th></th></tr></thead>
     <tbody>
@@ -66,23 +100,30 @@ foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta'
     <?php endforeach; ?>
     </tbody>
   </table>
-  <?php $freeShip = ship_free($cart['total']); $fees = shipping_map(); $thr = free_ship_threshold(); ?>
   <div class="sum">
     <div class="sum-row"><span><?= esc(t('subtotal')) ?></span><b><?= money($cart['total']) ?></b></div>
-    <div class="sum-row"><span><?= esc(t('shipping')) ?></span><b><?= $freeShip ? esc(L('مجاني','Free')) : esc(L('حسب المحافظة','By governorate')) ?></b></div>
+    <div class="sum-row"><span><?= esc(t('shipping')) ?></span><b><?= $govKey === '' ? esc(L('اختار المحافظة','Choose your governorate')) : ($freeShip ? esc(L('مجاني','Free')) : money($shipFee)) ?></b></div>
+    <?php if ($govKey !== ''): ?>
+      <div class="sum-row"><span><?= esc(L('المحافظة','Governorate')) ?></span><b><?= esc(gov_name($govKey)) ?></b></div>
+    <?php endif; ?>
   </div>
   <?php if ($freeShip): ?>
     <p class="ship-note free">الشحن مجاني — طلبك فوق <?= money($thr) ?>.</p>
-  <?php elseif ($fees): ?>
-    <p class="ship-note">الشحن بيتحدد حسب المحافظة في صفحة إتمام الطلب — من <?= money(min($fees)) ?> لـ <?= money(max($fees)) ?>. والشحن مجاني لو إجمالي المنتجات وصل <?= money($thr) ?>.</p>
   <?php endif; ?>
   <?php if ($hasPending): ?>
     <p class="ship-note">في سطر في السلة مستني تسعير — بنجهّز الخلطة وبنحدد سعرها، والسعر بيتضاف على الطلب. مش محتاج تدفع حاجة دلوقتي، وهنبعتهولك أول ما يبقى جاهز.</p>
   <?php endif; ?>
   <div class="cart-total">
-    <span><?= esc(t('total')) ?>: <b><?= money($cart['total']) ?></b></span>
-    <a class="btn primary" href="checkout.php"><?= esc(t('checkout')) ?></a>
+    <span><?= esc(t('total')) ?>: <b><?= money($grandNow) ?></b></span>
+    <?php if ($govKey === ''): ?>
+      <span class="btn primary" style="opacity:.55;cursor:not-allowed"><?= esc(t('checkout')) ?></span>
+    <?php else: ?>
+      <a class="btn primary" href="checkout.php"><?= esc(t('checkout')) ?></a>
+    <?php endif; ?>
   </div>
+  <?php if ($govKey === ''): ?>
+    <p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">اختار المحافظة من فوق الأول — الشحن بيتحسب عليها، ومش هينفع تكمّل الطلب من غيرها.</p>
+  <?php endif; ?>
 </div>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
