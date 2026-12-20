@@ -139,7 +139,9 @@ require __DIR__ . '/includes/header.php';
           $pfP = [];
           foreach ($pfSizeKeys as $k => $lbl) { if ($m[$k] !== null) $pfP[$k] = ['label' => $lbl, 'price' => (float)$m[$k]]; }
           if (!$pfP) continue;
-          $pfMin = min(array_map(function ($x) { return $x['price']; }, $pfP));
+          $pfBottles = [];
+          foreach ($pfP as $pk => $pv) { if ($pk !== 't5' && $pk !== 't10') $pfBottles[] = $pv['price']; }
+          $pfMin = $pfBottles ? min($pfBottles) : min(array_map(function ($x) { return $x['price']; }, $pfP));
         ?>
         <button type="button" class="pf-mixcard" data-id="<?= (int)$m['id'] ?>" data-name="<?= esc($m['name']) ?>" data-prices="<?= esc(json_encode($pfP, JSON_UNESCAPED_UNICODE)) ?>">
           <img src="<?= esc(!empty($m['image']) && is_file(__DIR__ . '/uploads/' . $m['image']) ? 'uploads/' . rawurlencode($m['image']) : 'img/placeholder.svg') ?>" alt="<?= esc($m['name']) ?>">
