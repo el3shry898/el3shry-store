@@ -31,6 +31,11 @@ $visit = function (int $days) use ($one): array {
 $vToday = $visit(0); $v7 = $visit(7); $v30 = $visit(30);
 $latest = $pdo->query('SELECT * FROM orders ORDER BY id DESC LIMIT 8')->fetchAll();
 ?>
+<?php if (admin_perm('shop_sales') !== null || admin_perm('ship') !== null || admin_perm('cash') !== null || admin_perm('exp') !== null): ?>
+<?php require __DIR__ . '/includes/shop-dash.php'; ?>
+<?php endif; ?>
+
+<h2 style="margin:18px 0 10px;font-size:1.05rem">الطلبات</h2>
 <div class="stats">
   <div class="stat"><b><?= $totalOrders ?></b><span>كل الطلبات</span></div>
   <div class="stat"><b><?= $byStatus['new'] ?? 0 ?></b><span>جديد</span></div>
@@ -45,10 +50,6 @@ $latest = $pdo->query('SELECT * FROM orders ORDER BY id DESC LIMIT 8')->fetchAll
   <div class="stat"><b><?= $products ?></b><span>منتجات ظاهرة</span></div>
   <div class="stat"><b><?= $hidden ?></b><span>منتجات مخفية</span></div>
 </div>
-
-<?php if (admin_perm('shop_sales') !== null || admin_perm('ship') !== null || admin_perm('cash') !== null || admin_perm('exp') !== null): ?>
-<?php require __DIR__ . '/includes/shop-dash.php'; ?>
-<?php endif; ?>
 
 <div class="panel">
   <h2>الزيارات</h2>
