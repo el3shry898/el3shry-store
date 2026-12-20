@@ -171,7 +171,7 @@ $neg = function ($v) { return $v < 0 ? ' style="color:#c02626"' : ''; };
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
   <div class="stat"><b<?= $neg($netM) ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
   <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
-  <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+  <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>عدد القطع المباعة في الشهر</span></div>
 </div>
 <?php endif; ?>
 
