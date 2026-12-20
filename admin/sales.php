@@ -350,7 +350,7 @@ if (!$isShop) {
   $profitAll = round((float)$shopTotAll['rev'] - (float)$shopTotAll['cost'], 2);
   $netAll = round($profitAll - (float)$expAll['s'], 2);
   // الشحن: عمليات الشهر + اللي عند الناس في كل الشهور
-  $rcRows = []; $rcDebts = []; $rcDueTotal = 0.0;
+  $rcRows = []; $rcDebts = []; $rcDueTotal = 0.0; $rcDebtGroups = []; $rcNames = [];
   $rcMonth = ['n' => 0, 'amt' => 0.0, 'cost' => 0.0, 'paid' => 0.0, 'due' => 0.0];
   if ($kind === 'ship' || $kind === 'ovw') {
     try {
@@ -369,6 +369,21 @@ if (!$isShop) {
       $rcDebts = db()->query('SELECT * FROM shop_recharges WHERE amount > paid + 0.004 ORDER BY on_date, id')->fetchAll();
       foreach ($rcDebts as $r) $rcDueTotal += ((float)$r['amount'] - (float)$r['paid']);
       $rcDueTotal = round($rcDueTotal, 2);
+      // مديونية واحدة لكل اسم: العمليات غير المسددة بتتجمع على نفس الاسم
+      $rcDebtGroups = [];
+      foreach ($rcDebts as $r) {
+        $nm  = trim(preg_replace('/\s+/u', ' ', (string)$r['customer']));
+        $key = function_exists('mb_strtolower') ? mb_strtolower($nm, 'UTF-8') : strtolower($nm);
+        if (!isset($rcDebtGroups[$key])) $rcDebtGroups[$key] = ['name' => $nm, 'phone' => '', 'amt' => 0.0, 'paid' => 0.0, 'ops' => []];
+        $rcDebtGroups[$key]['amt']  += (float)$r['amount'];
+        $rcDebtGroups[$key]['paid'] += (float)$r['paid'];
+        if ($rcDebtGroups[$key]['phone'] === '' && !empty($r['phone'])) $rcDebtGroups[$key]['phone'] = (string)$r['phone'];
+        $rcDebtGroups[$key]['ops'][] = $r;
+      }
+      foreach ($rcDebtGroups as $k => $g) $rcDebtGroups[$k]['rem'] = round($g['amt'] - $g['paid'], 2);
+      uasort($rcDebtGroups, fn($a, $b) => $b['rem'] <=> $a['rem']);
+      // أسماء العملاء الحاليين، عشان يختار نفس الاسم بدل ما يكتبه بشكل تاني
+      try { $rcNames = db()->query("SELECT DISTINCT customer FROM shop_recharges WHERE customer <> '' ORDER BY customer")->fetchAll(PDO::FETCH_COLUMN); } catch (Throwable $e) { $rcNames = []; }
     } catch (Throwable $e) {}
   }
   // الكاش: رصيد المحفظة والنقدي الحالي + أرقام الشهر
@@ -647,36 +662,72 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php $rcStatsPanel = ob_get_clean(); ?>
 <?php ob_start(); ?><div class="panel">
   <h2>اللي عند الناس — <?= money($rcDueTotal) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر. اكتب المبلغ اللي جالك واضغط «تسدد» — لو دفع جزء بس، الباقي بيفضل عليه.</p>
-  <?php if (!$rcDebts): ?>
+  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر، مجموعة على اسم العميل — لو عليه أكتر من عملية، بتظهرلك مديونية واحدة بإجمالي اللي عليه. اكتب المبلغ اللي جالك واضغط «تسدد» — لو دفع جزء بس، الباقي بيفضل عليه.</p>
+  <?php if (!$rcDebtGroups): ?>
     <p class="muted">مفيش حد عليه فلوس. كله متسدد.</p>
   <?php else: ?>
-  <table class="table cards">
-    <thead><tr><th>العميل</th><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>دفع</th><th>الباقي</th><th></th></tr></thead>
+  <div style="margin:0 0 12px">
+    <input type="search" id="rcQ" placeholder="دوّر بالاسم أو رقم الموبايل" aria-label="بحث في اللي عند الناس" style="width:100%;max-width:340px;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-family:inherit">
+  </div>
+  <table class="table cards" id="rcDebtTable">
+    <thead><tr><th>العميل</th><th>عمليات</th><th>إجمالي عليه</th><th>دفع</th><th>الباقي</th><th></th></tr></thead>
     <tbody>
-    <?php foreach ($rcDebts as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
+    <?php foreach ($rcDebtGroups as $g): $nOps = count($g['ops']); ?>
       <tr>
-        <td data-label="العميل"><b><?= esc($r['customer']) ?></b><?php if (!empty($r['phone'])): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone((string)$r['phone']) : (string)$r['phone']) ?></div><?php endif; ?></td>
-        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?></td>
-        <td data-label="النوع"><?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?></td>
-        <td data-label="المبلغ"><?= money($r['amount']) ?></td>
-        <td data-label="دفع"><?= money($r['paid']) ?></td>
-        <td data-label="الباقي"><b style="color:#c02626"><?= money($rem) ?></b></td>
+        <td data-label="العميل"><b><?= esc($g['name']) ?></b><?php if ($g['phone'] !== ''): ?><div class="muted small" dir="ltr"><?= esc(admin_view_only_here() ? mask_phone($g['phone']) : $g['phone']) ?></div><?php endif; ?></td>
+        <td data-label="عمليات"><?= $nOps ?></td>
+        <td data-label="إجمالي عليه"><?= money($g['amt']) ?></td>
+        <td data-label="دفع"><?= money($g['paid']) ?></td>
+        <td data-label="الباقي"><b style="color:#c02626"><?= money($g['rem']) ?></b></td>
         <td data-label="تسدد">
-          <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <input type="hidden" name="csrf" value="<?= csrf() ?>">
-            <input type="hidden" name="action" value="rc_pay">
-            <input type="hidden" name="st" value="<?= esc($st) ?>">
-            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-            <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
-            <button class="btn sm primary">تسدد</button>
-          </form>
+          <?php if ($nOps === 1): $r = $g['ops'][0]; $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
+            <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input type="hidden" name="csrf" value="<?= csrf() ?>">
+              <input type="hidden" name="action" value="rc_pay">
+              <input type="hidden" name="st" value="<?= esc($st) ?>">
+              <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+              <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
+              <button class="btn sm primary">تسدد</button>
+            </form>
+          <?php else: ?>
+            <details>
+              <summary class="muted small" style="cursor:pointer">تفاصيل <?= $nOps ?> عمليات وتسدد</summary>
+              <div style="margin-top:8px;display:grid;gap:8px">
+                <?php foreach ($g['ops'] as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
+                  <div style="border:1px solid #eee;border-radius:8px;padding:8px">
+                    <div class="muted small" style="margin-bottom:6px"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?> · <?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?> · <?= money($r['amount']) ?> · باقي <b style="color:#c02626"><?= money($rem) ?></b></div>
+                    <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                      <input type="hidden" name="csrf" value="<?= csrf() ?>">
+                      <input type="hidden" name="action" value="rc_pay">
+                      <input type="hidden" name="st" value="<?= esc($st) ?>">
+                      <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                      <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
+                      <button class="btn sm primary">تسدد</button>
+                    </form>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            </details>
+          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
   <?php endif; ?>
+  <script>
+  (function(){
+    var q = document.getElementById('rcQ');
+    if (!q) return;
+    q.addEventListener('input', function(){
+      var v = this.value.trim();
+      var rows = document.querySelectorAll('#rcDebtTable tbody tr');
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].style.display = (!v || rows[i].innerText.indexOf(v) > -1) ? '' : 'none';
+      }
+    });
+  })();
+  </script>
 </div>
 
 <?php $rcDebtsPanel = ob_get_clean(); ?>
@@ -687,7 +738,9 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="rc_add">
     <input type="hidden" name="st" value="<?= esc($st) ?>">
-    <label>اسم العميل<input name="customer" required placeholder="مثال: محمد من الشارع"></label>
+    <label>اسم العميل<input name="customer" required list="rcNames" autocomplete="off" placeholder="مثال: محمد من الشارع">
+      <?php if (!empty($rcNames)): ?><datalist id="rcNames"><?php foreach ($rcNames as $nmOpt): ?><option value="<?= esc($nmOpt) ?>"></option><?php endforeach; ?></datalist><?php endif; ?>
+    </label>
     <label>رقم الموبايل (اختياري)<input name="phone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
     <label>النوع
       <select name="rtype">
