@@ -65,6 +65,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
   }
 }
 
+// دفع مقدم الشحن: العميل بيحوّل فودافون كاش ويرفع صورة التحويل، وبعدها الطلب يتأكد
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pay_deposit') {
+  csrf_check();
+  $st = db()->prepare('SELECT * FROM orders WHERE code=?'); $st->execute([$code]);
+  $c = $st->fetch();
+  if (!$c || norm_phone($c['phone']) !== norm_phone($phone)) {
+    $err = L('مفيش طلب بالكود والرقم دول.', 'No order matches that code and phone number.');
+  } elseif ((int)($c['price_pending'] ?? 0) === 1) {
+    $err = L('السعر لسه ماتحددش — استنى رسالة السعر الأول.', 'The price is not set yet — wait for the price message first.');
+  } elseif (!in_array($c['status'], ['new', 'processing'], true)) {
+    $err = L('الطلب مش في حالة تسمح بالدفع دلوقتي. كلّمنا على واتساب.', 'This order cannot take a payment now. Message us on WhatsApp.');
+  } else {
+    $rf = $_FILES['receipt'] ?? null;
+    if (!$rf || ($rf['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+      $err = L('ارفع صورة إيصال التحويل.', 'Upload the transfer receipt photo.');
+      $order = $c; list($items, $events) = track_fill($c, false);
+    } elseif ($rf['error'] !== UPLOAD_ERR_OK) {
+      $err = L('فشل رفع الصورة، جرّب تاني.', 'The upload failed, try again.');
+      $order = $c; list($items, $events) = track_fill($c, false);
+    } elseif ($rf['size'] > 6 * 1024 * 1024) {
+      $err = L('الصورة لازم تكون أقل من 6 ميجا.', 'The photo must be under 6 MB.');
+      $order = $c; list($items, $events) = track_fill($c, false);
+    } else {
+      $ext = strtolower(pathinfo((string)$rf['name'], PATHINFO_EXTENSION));
+      if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+        $err = L('الصورة لازم تكون jpg أو png أو webp.', 'The photo must be jpg, png or webp.');
+        $order = $c; list($items, $events) = track_fill($c, false);
+      } else {
+        $dir = __DIR__ . '/uploads/receipts';
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        if (!is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); }
+        $rname = 'rcpt_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        if (@move_uploaded_file($rf['tmp_name'], $dir . '/' . $rname)) {
+          $total = (float)$c['total']; $ship = (float)$c['shipping'];
+          $dep = $c['pay_method'] === 'cod' ? round(min($ship, $total), 2) : 0.0;
+          $due = $c['pay_method'] === 'cod' ? round($total - $dep, 2) : 0.0;
+          db()->prepare('UPDATE orders SET receipt_img=?, deposit=?, due=? WHERE id=?')->execute([$rname, $dep, $due, (int)$c['id']]);
+          order_set_status((int)$c['id'], 'processing');
+          header('Location: track.php?code=' . urlencode($code) . '&phone=' . urlencode($phone) . '&paid=1#complete'); exit;
+        }
+        $err = L('فشل حفظ الصورة، جرّب تاني.', 'Saving the photo failed, try again.');
+        $order = $c; list($items, $events) = track_fill($c, false);
+      }
+    }
+  }
+}
+
 if ($code !== '' || $phone !== '') {
   if (track_tries_left() <= 0) {
     $err = L('محاولات كتير على نفس الجهاز. استنى ربع ساعة وجرب تاني.', 'Too many tries from this device. Wait 15 minutes and try again.');
@@ -147,6 +194,9 @@ require __DIR__ . '/includes/header.php';
   $pendingPrice = (int)($order['price_pending'] ?? 0);
   $wasPriced = !empty($order['priced_at']);
   $wasRefused = !empty($order['refused']);
+  $hasReceipt = !empty($order['receipt_img']);
+  $depNeeded = $order['pay_method'] === 'cod' ? round(min((float)$order['shipping'], (float)$order['total']), 2) : round((float)$order['total'], 2);
+  $canPay = (!$pendingPrice && $wasPriced && !$hasReceipt && in_array($cur, ['new', 'processing'], true));
 ?>
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <div class="panel">
@@ -248,8 +298,36 @@ require __DIR__ . '/includes/header.php';
     <?php elseif ($wasPriced): ?>
       <div class="note-box" style="background:#eef7f0">
         <b><?= esc(L('تم تسعير طلبك ✓','Your order has been priced ✓')) ?></b>
-        <p style="margin:6px 0 0"><?= esc(L('الإجمالي بقى ','The total is now ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' — تقدر تدفع دلوقتي.',' — you can pay now.')) ?></p>
-        <p style="margin:8px 0 0"><a class="btn sm" target="_blank" rel="noopener" href="<?= esc(wa_link(L('بخصوص طلب ','About order ') . $order['code'] . L(' — عايز أدفع',' — I want to pay'))) ?>"><?= esc(L('ابعت التحويل على واتساب','Send the transfer on WhatsApp')) ?></a></p>
+        <p style="margin:6px 0 0"><?= esc(L('الإجمالي بقى ','The total is now ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' — كمّل طلبك بدفع مقدم الشحن تحت.',' — complete your order by paying the shipping deposit below.')) ?></p>
+      </div>
+    <?php endif; ?>
+    <?php if (!empty($_GET['paid'])): ?>
+      <div class="note-box" style="background:#eef7f0"><b>وصلنا إيصال التحويل ✓ — طلبك اتأكد وهنبدأ نجهّزه.</b></div>
+    <?php endif; ?>
+    <?php if ($canPay): ?>
+      <div class="note-box" id="complete" style="background:#fbf3da;border:2px solid #e8d39a">
+        <b style="font-size:1.05rem">أكمل طلبك — ادفع مقدم الشحن</b>
+        <p style="margin:6px 0 0">حوّل <b><?= money($depNeeded) ?></b> على فودافون كاش <b dir="ltr"><?= esc(setting('vodafone')) ?></b> وارفع صورة التحويل. أول ما الإيصال يوصل، الطلب بيتأكد وبنبدأ نجهّزه.</p>
+        <p style="margin:8px 0 0"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي رقم فودافون كاش</button></p>
+        <form method="post" enctype="multipart/form-data" style="margin-top:12px">
+          <input type="hidden" name="csrf" value="<?= csrf() ?>">
+          <input type="hidden" name="action" value="pay_deposit">
+          <input type="hidden" name="code" value="<?= esc($order['code']) ?>">
+          <input type="hidden" name="phone" value="<?= esc($order['phone']) ?>">
+          <label>صورة إيصال التحويل<input type="file" name="receipt" accept="image/*" required></label>
+          <button class="btn primary">ارفع الإيصال وأكّد الطلب</button>
+        </form>
+        <p class="muted small" style="margin:8px 0 0">لو التحويل مش عاجبك أو السعر مش مناسب، تقدر ترفض الطلب من تحت.</p>
+      </div>
+    <?php elseif ($hasReceipt && !$pendingPrice && $wasPriced && $cur !== 'cancelled'): ?>
+      <div class="note-box" id="complete" style="background:#eef7f0">
+        <b>إيصال التحويل وصل ✓</b>
+        <p style="margin:6px 0 0">طلبك اتأكد وهنبدأ نجهّزه. تقدر تتابع الحالة من الصفحة دي في أي وقت.</p>
+      </div>
+    <?php elseif ($pendingPrice): ?>
+      <div class="note-box" id="complete" style="background:#fffaf0;border-color:#eadfbf">
+        <b>أكمل طلبك</b>
+        <p style="margin:6px 0 0">مستنيين تسعير نوع برفانك. أول ما السعر يتحدد هنبعتهولك على واتساب، وتقدر ترجع هنا بنفس رقم الطلب والموبايل تدفع مقدم الشحن وتأكد الطلب.</p>
       </div>
     <?php endif; ?>
     <?php if ($masked): ?>
@@ -280,6 +358,18 @@ require __DIR__ . '/includes/header.php';
     <p class="muted small" style="margin:10px 0 0"><?= esc(L('بكود الطلب لوحده هتشوف الحالة والتايم لاين، وبعدها تقدر تكتب رقم الموبايل عشان تشوف بياناتك كاملة.', 'With the order number alone you see the status and timeline, then you can add your phone number to see your full details.')) ?></p>
   </div>
 <?php endif; ?>
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.copy-num') : null;
+    if (!b) return;
+    e.preventDefault();
+    var t = b.getAttribute('data-copy') || '';
+    var done = function () { var o = b.textContent; b.textContent = 'اتنسخ ✓'; setTimeout(function () { b.textContent = o; }, 1600); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(done, done); } else { done(); }
+  });
+})();
+</script>
 <style>
 .track-list{display:flex;flex-direction:column;gap:10px}
 .track-item{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fffdf8}
