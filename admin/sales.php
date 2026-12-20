@@ -732,10 +732,10 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php endif; ?>
 
 <?php if ($isShop && $kind === 'cash'): ?>
-<?php if (!empty($_GET['cashsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل العملية.</div><?php endif; ?>
-<?php if (!empty($_GET['cashdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف الحركة.</div><?php endif; ?>
-<?php if (!empty($_GET['cashadj'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تعديل الرصيد.</div><?php endif; ?>
-<?php if (!empty($_GET['cashset'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم ضبط الأرصدة.</div><?php endif; ?>
+<?php if (!$errors && !empty($_GET['cashsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل العملية.</div><?php endif; ?>
+<?php if (!$errors && !empty($_GET['cashdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف الحركة.</div><?php endif; ?>
+<?php if (!$errors && !empty($_GET['cashadj'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تعديل الرصيد.</div><?php endif; ?>
+<?php if (!$errors && !empty($_GET['cashset'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم ضبط الأرصدة.</div><?php endif; ?>
 <style>
 .cash-bal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:640px){.cash-bal{grid-template-columns:1fr}}
