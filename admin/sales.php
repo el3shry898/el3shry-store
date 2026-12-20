@@ -212,7 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   // الكاش: عملية سحب/إيداع، تعديل رصيد، أو ضبط الأرصدة
   if ($isShop && in_array($action, ['cash_add', 'cash_del', 'cash_adj', 'cash_set'], true)) {
-    $cashCt = in_array((string)($_POST['ct'] ?? ''), ['add','adj','all'], true) ? (string)$_POST['ct'] : 'add';
+    $cashCt = in_array((string)($_POST['ct'] ?? ''), ['add','adj','set','all'], true) ? (string)$_POST['ct'] : 'add';
     $cashBack = $self . '?ch=shop&kind=cash&m=' . $month . '&ct=' . $cashCt;
     $balRow = ['w' => 0, 'c' => 0];
     try { $balRow = db()->query('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash')->fetch() ?: $balRow; } catch (Throwable $e) {}
@@ -627,9 +627,9 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 
 <?php $st = in_array((string)($_GET['st'] ?? ''), ['add','due','all'], true) ? (string)$_GET['st'] : 'add'; ?>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
-  <a class="btn<?= $st === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=add">تسجيل شحن</a>
-  <a class="btn<?= $st === 'due' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=due">اللي عليه فلوس<?= $rcDueTotal > 0 ? ' (' . money($rcDueTotal) . ')' : '' ?></a>
-  <a class="btn<?= $st === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=all">كل الشحن</a>
+  <a class="btn<?= $st === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=add">تسجيل عملية شحن</a>
+  <a class="btn<?= $st === 'due' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=due">اللي عند الناس<?= $rcDueTotal > 0 ? ' (' . money($rcDueTotal) . ')' : '' ?></a>
+  <a class="btn<?= $st === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=ship&amp;m=<?= esc($month) ?>&amp;st=all">عمليات الشحن</a>
 </div>
 
 <?php ob_start(); ?><div class="panel">
@@ -770,11 +770,12 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 </style>
 
 
-<?php $ct = in_array((string)($_GET['ct'] ?? ''), ['add','adj','all'], true) ? (string)$_GET['ct'] : 'add'; ?>
+<?php $ct = in_array((string)($_GET['ct'] ?? ''), ['add','adj','set','all'], true) ? (string)$_GET['ct'] : 'add'; ?>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
-  <a class="btn<?= $ct === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=add">تسجيل حركة</a>
-  <a class="btn<?= $ct === 'adj' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=adj">تعديل الأرصدة</a>
-  <a class="btn<?= $ct === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=all">كل الحركات</a>
+  <a class="btn<?= $ct === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=add">تسجيل عملية كاش</a>
+  <a class="btn<?= $ct === 'adj' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=adj">تعديل رصيد يدوي</a>
+  <a class="btn<?= $ct === 'set' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=set">ضبط الأرصدة الافتتاحية</a>
+  <a class="btn<?= $ct === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=all">حركات الكاش</a>
 </div>
 
 <?php ob_start(); ?><div class="panel">
@@ -904,9 +905,11 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?= $cashAddPanel ?>
 <?= $cashBalPanel ?>
 <?php elseif ($ct === 'adj'): ?>
-<?= $cashAdjPanel ?>
-<?= $cashSetPanel ?>
 <?= $cashBalPanel ?>
+<?= $cashAdjPanel ?>
+<?php elseif ($ct === 'set'): ?>
+<?= $cashBalPanel ?>
+<?= $cashSetPanel ?>
 <?php else: ?>
 <?= $cashBalPanel ?>
 <?= $cashLogPanel ?>
