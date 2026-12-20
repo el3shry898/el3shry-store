@@ -510,7 +510,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <div class="stat"><b><?= money($mon['rev']) ?></b><span>بيع الشهر</span></div>
   <div class="stat"><b><?= money($mon['cost']) ?></b><span>شرا الشهر</span></div>
   <div class="stat"><b><?= money((float)$mon['rev'] - (float)$mon['cost']) ?></b><span>ربح الشهر</span></div>
-  <div class="stat"><b><?= (int)$mon['q'] ?></b><span>قطع اتباعت</span></div>
+  <div class="stat"><b><?= (int)$mon['q'] ?></b><span>عدد القطع المباعة في الشهر</span></div>
   <div class="stat"><b><?= (int)$mon['n'] ?></b><span>عمليات بيع</span></div>
   <div class="stat"><b style="font-size:1.05rem;line-height:1.35"><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
 </div>
