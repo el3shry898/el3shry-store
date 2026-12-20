@@ -3,14 +3,15 @@ $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
 $kind = $isShop ? (string)($_GET['kind'] ?? 'acc') : '';
-if ($isShop && !in_array($kind, ['acc', 'fix', 'exp'], true)) $kind = 'acc';
+if ($isShop && !in_array($kind, ['acc', 'fix', 'exp', 'ship'], true)) $kind = 'acc';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'exp' => 'المصروفات'];
+$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'exp' => 'المصروفات', 'ship' => 'الشحن'];
+$RC_TYPES = ['credit' => 'رصيد', 'net' => 'نت', 'bundle' => 'باقة'];
 
 
 try {
@@ -39,6 +40,22 @@ try {
     note VARCHAR(300) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX (spent_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {}
+
+// الشحن: عمليات الرصيد والنت والباقات اللي بتتباع في المحل
+try {
+  db()->exec("CREATE TABLE IF NOT EXISTS shop_recharges (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    rtype VARCHAR(10) NOT NULL DEFAULT 'credit',
+    customer VARCHAR(100) NOT NULL,
+    phone VARCHAR(30) NULL,
+    amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    cost DECIMAL(10,2) NOT NULL DEFAULT 0,
+    paid DECIMAL(10,2) NOT NULL DEFAULT 0,
+    on_date DATE NOT NULL,
+    note VARCHAR(200) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (on_date), INDEX (paid)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 } catch (Throwable $e) {}
 
 // الشهور: كل شهر ليه أرقامه، والافتراضي الشهر الحالي
@@ -137,6 +154,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       header('Location: ' . $self . '?ch=' . $ch . '&kind=exp&m=' . substr($eday, 0, 7) . '&expsaved=1'); exit;
     }
   }
+  // الشحن: تسجيل عملية / تسديد جزء أو كل المبلغ / حذف
+  if ($isShop && in_array($action, ['rc_add', 'rc_pay', 'rc_del'], true)) {
+    $shipBack = $self . '?ch=shop&kind=ship&m=' . $month;
+    if ($action === 'rc_del') {
+      db()->prepare('DELETE FROM shop_recharges WHERE id=?')->execute([(int)($_POST['id'] ?? 0)]);
+      header('Location: ' . $shipBack . '&rcdel=1'); exit;
+    }
+    if ($action === 'rc_pay') {
+      $rid = (int)($_POST['id'] ?? 0);
+      $pay = round((float)($_POST['pay_amount'] ?? 0), 2);
+      $stR = db()->prepare('SELECT * FROM shop_recharges WHERE id=?'); $stR->execute([$rid]); $rcRow = $stR->fetch();
+      if ($rcRow && $pay > 0) {
+        $newPaid = min((float)$rcRow['amount'], round((float)$rcRow['paid'] + $pay, 2));
+        db()->prepare('UPDATE shop_recharges SET paid=? WHERE id=?')->execute([$newPaid, $rid]);
+      }
+      header('Location: ' . $shipBack . '&rcpaid=1'); exit;
+    }
+    $rcCust = trim((string)($_POST['customer'] ?? ''));
+    $rcPhone = trim((string)($_POST['phone'] ?? ''));
+    $rcType = (string)($_POST['rtype'] ?? 'credit');
+    if (!isset($RC_TYPES[$rcType])) $rcType = 'credit';
+    $rcAmt = round((float)($_POST['amount'] ?? 0), 2);
+    $rcCost = round((float)($_POST['cost'] ?? 0), 2);
+    $rcState = (string)($_POST['pay_state'] ?? 'due');
+    $rcPaid = $rcState === 'paid' ? $rcAmt : 0.0;
+    $rcDay = trim((string)($_POST['on_date'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $rcDay)) $rcDay = $formDay;
+    $rcNote = trim((string)($_POST['note'] ?? ''));
+    if (mb_strlen($rcCust) < 2) $errors[] = 'اكتب اسم العميل.';
+    if ($rcAmt <= 0) $errors[] = 'اكتب المبلغ اللي خدته من العميل.';
+    if (!$errors) {
+      db()->prepare('INSERT INTO shop_recharges (rtype,customer,phone,amount,cost,paid,on_date,note) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute([$rcType, $rcCust, ($rcPhone !== '' ? $rcPhone : null), $rcAmt, $rcCost, $rcPaid, $rcDay, ($rcNote !== '' ? $rcNote : null)]);
+      header('Location: ' . $self . '?ch=shop&kind=ship&m=' . substr($rcDay, 0, 7) . '&rcsaved=1'); exit;
+    }
+  }
 }
 
 $edit = null;
@@ -199,6 +252,28 @@ if (!$isShop) {
   $netM = round($profitM - (float)$exp['s'], 2);
   $profitAll = round((float)$shopTotAll['rev'] - (float)$shopTotAll['cost'], 2);
   $netAll = round($profitAll - (float)$expAll['s'], 2);
+  // الشحن: عمليات الشهر + اللي عند الناس في كل الشهور
+  $rcRows = []; $rcDebts = []; $rcDueTotal = 0.0;
+  $rcMonth = ['n' => 0, 'amt' => 0.0, 'cost' => 0.0, 'paid' => 0.0, 'due' => 0.0];
+  if ($kind === 'ship') {
+    try {
+      $stR = db()->prepare('SELECT * FROM shop_recharges WHERE on_date BETWEEN ? AND ? ORDER BY on_date DESC, id DESC');
+      $stR->execute($mArgs); $rcRows = $stR->fetchAll();
+      foreach ($rcRows as $r) {
+        $rcMonth['n']++;
+        $rcMonth['amt']  += (float)$r['amount'];
+        $rcMonth['cost'] += (float)$r['cost'];
+        $rcMonth['paid'] += (float)$r['paid'];
+      }
+      $rcMonth['amt']  = round($rcMonth['amt'], 2);
+      $rcMonth['cost'] = round($rcMonth['cost'], 2);
+      $rcMonth['paid'] = round($rcMonth['paid'], 2);
+      $rcMonth['due']  = round($rcMonth['amt'] - $rcMonth['paid'], 2);
+      $rcDebts = db()->query('SELECT * FROM shop_recharges WHERE amount > paid + 0.004 ORDER BY on_date, id')->fetchAll();
+      foreach ($rcDebts as $r) $rcDueTotal += ((float)$r['amount'] - (float)$r['paid']);
+      $rcDueTotal = round($rcDueTotal, 2);
+    } catch (Throwable $e) {}
+  }
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
   if ($kind !== 'exp') {
@@ -371,7 +446,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
   </div>
 </div>
-<?php $carryBox(); ?>
+<?php if ($kind !== 'ship') $carryBox(); ?>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
   <?php foreach ($KINDS as $k => $lbl): ?>
     <a class="btn<?= $kind === $k ? ' primary' : '' ?>" href="<?= esc($self . '?ch=shop&kind=' . $k) ?>" style="text-decoration:none"><?= esc($lbl) ?></a>
@@ -379,7 +454,119 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 </div>
 <?php endif; ?>
 
-<?php if ($kind !== 'exp'): ?>
+<?php if ($isShop && $kind === 'ship'): ?>
+<?php if (!empty($_GET['rcsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل عملية الشحن.</div><?php endif; ?>
+<?php if (!empty($_GET['rcpaid'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل التسديد.</div><?php endif; ?>
+<?php if (!empty($_GET['rcdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف العملية.</div><?php endif; ?>
+
+<div class="panel">
+  <h2>الشحن — <?= esc($mLabelMonth) ?></h2>
+  <p class="muted small" style="margin:-6px 0 12px">بيع الرصيد والنت والباقات. الأرقام دي لوحدها — مش داخلة في الإكسسوارات ولا الصيانة ولا صافي المحل.</p>
+  <div class="stats">
+    <div class="stat"><b><?= money($rcMonth['amt']) ?></b><span>إجمالي الشحن</span></div>
+    <div class="stat"><b><?= money($rcMonth['cost']) ?></b><span>تكلفة الشحن</span></div>
+    <div class="stat"><b><?= money(round($rcMonth['amt'] - $rcMonth['cost'], 2)) ?></b><span>ربح الشحن</span></div>
+    <div class="stat"><b><?= money($rcMonth['paid']) ?></b><span>المسدد من عمليات الشهر</span></div>
+    <div class="stat"><b<?= $rcMonth['due'] > 0 ? ' style="color:#c02626"' : '' ?>><?= money($rcMonth['due']) ?></b><span>لسه على عمليات الشهر</span></div>
+    <div class="stat"><b><?= (int)$rcMonth['n'] ?></b><span>عدد العمليات</span></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>اللي عند الناس — <?= money($rcDueTotal) ?></h2>
+  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر. اكتب المبلغ اللي جالك واضغط «تسدد» — لو دفع جزء بس، الباقي بيفضل عليه.</p>
+  <?php if (!$rcDebts): ?>
+    <p class="muted">مفيش حد عليه فلوس. كله متسدد.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>العميل</th><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>دفع</th><th>الباقي</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($rcDebts as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
+      <tr>
+        <td data-label="العميل"><b><?= esc($r['customer']) ?></b><?php if (!empty($r['phone'])): ?><div class="muted small" dir="ltr"><?= esc($r['phone']) ?></div><?php endif; ?></td>
+        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?></td>
+        <td data-label="النوع"><?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?></td>
+        <td data-label="المبلغ"><?= money($r['amount']) ?></td>
+        <td data-label="دفع"><?= money($r['paid']) ?></td>
+        <td data-label="الباقي"><b style="color:#c02626"><?= money($rem) ?></b></td>
+        <td data-label="تسدد">
+          <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="rc_pay">
+            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+            <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
+            <button class="btn sm primary">تسدد</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</div>
+
+<div class="panel">
+  <h2>تسجيل عملية شحن</h2>
+  <p class="muted small" style="margin:-6px 0 12px">اكتب اسم العميل ورقمه، النوع، المبلغ اللي خدته منه، وتكلفة الشحن عليك. لو دفع كله اختار «اتسدد»، ولو آجل اختار «آجل» وهيفضل مدين في الليستة اللي فوق.</p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="rc_add">
+    <label>اسم العميل<input name="customer" required placeholder="مثال: محمد من الشارع"></label>
+    <label>رقم الموبايل (اختياري)<input name="phone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+    <label>النوع
+      <select name="rtype">
+        <?php foreach ($RC_TYPES as $k => $lbl): ?><option value="<?= esc($k) ?>"><?= esc($lbl) ?></option><?php endforeach; ?>
+      </select>
+    </label>
+    <label>المبلغ اللي خدته (ج.م)<input type="number" step="0.01" min="0" name="amount" required placeholder="0"></label>
+    <label>تكلفة الشحن عليك (ج.م)<input type="number" step="0.01" min="0" name="cost" placeholder="0"></label>
+    <label>الدفع
+      <select name="pay_state">
+        <option value="paid">اتسدد</option>
+        <option value="due">آجل (عليه فلوس)</option>
+      </select>
+    </label>
+    <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
+    <label>ملاحظة (اختياري)<input name="note" placeholder="مثال: باقة 20 جيجا"></label>
+    <div style="display:flex;align-items:end;gap:8px"><button class="btn primary">تسجيل العملية</button></div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>عمليات الشحن — <?= esc($mLabelMonth) ?> (<?= count($rcRows) ?>)</h2>
+  <?php if (!$rcRows): ?>
+    <p class="muted">لسه مفيش عمليات شحن في الشهر ده.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>التاريخ</th><th>العميل</th><th>النوع</th><th>المبلغ</th><th>التكلفة</th><th>الربح</th><th>المدفوع</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($rcRows as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
+      <tr>
+        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?></td>
+        <td data-label="العميل"><?= esc($r['customer']) ?><?php if (!empty($r['note'])): ?><div class="muted small"><?= esc($r['note']) ?></div><?php endif; ?></td>
+        <td data-label="النوع"><?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?></td>
+        <td data-label="المبلغ"><?= money($r['amount']) ?></td>
+        <td data-label="التكلفة"><?= money($r['cost']) ?></td>
+        <td data-label="الربح"><?= money(round((float)$r['amount'] - (float)$r['cost'], 2)) ?></td>
+        <td data-label="المدفوع"><?= money($r['paid']) ?></td>
+        <td data-label="الحالة"><?php if ($rem > 0.004): ?><span class="badge canceled">مدين <?= money($rem) ?></span><?php else: ?><span class="badge done">مسدد</span><?php endif; ?></td>
+        <td style="white-space:nowrap">
+          <form method="post" style="display:inline" onsubmit="return confirm('تحذف العملية دي؟')">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="rc_del">
+            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+            <button class="btn sm">حذف</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($kind !== 'exp' && $kind !== 'ship'): ?>
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
   <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — سعر الشرا والبيع بييجوا لوحدهم من صفحة «تسعير الإكسسوارات» أو من آخر بيعة بنفس الاسم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
