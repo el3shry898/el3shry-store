@@ -138,7 +138,7 @@ form.inline input[type=number]{width:80px}
   .site-header .bar{height:auto;flex-wrap:wrap;gap:10px;padding:10px 0}
   .nav{order:3;width:100%;flex:1 1 100%;padding-bottom:2px}
   .cart-btn{margin-inline-start:auto}
-  .table{display:block;overflow-x:auto;white-space:nowrap}
+  .table:not(.cards){display:block;overflow-x:auto;white-space:nowrap}
   .login-box{margin:24px auto;padding:18px}
 }
 @media (max-width:480px){
@@ -183,7 +183,7 @@ form.inline input[type=number]{width:80px}
 
 /* جدول الطلبات يتحول كروت على الموبايل */
 @media (max-width:640px){
-  .table.cards{display:block;width:100%}
+  .table.cards{display:block;width:100%;overflow-x:visible;white-space:normal}
   .table.cards thead{display:none}
   .table.cards tbody{display:block;width:100%}
   .table.cards tr{display:block;width:100%;border:1px solid #e9e6df;border-radius:14px;background:#fff;padding:10px 14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
@@ -193,6 +193,12 @@ form.inline input[type=number]{width:80px}
   .table.cards td.cell-actions{padding-top:10px;display:flex;flex-direction:column;gap:8px}
   .table.cards td.cell-actions::before{content:none}
   .table.cards td.cell-actions .btn{width:100%}
+  .table.cards td.cell-name{font-size:1.02rem}
+  .table.cards td.cell-name a,.table.cards td.cell-name b{font-weight:700}
+  .table.cards td.cell-qty form{display:flex;gap:8px;align-items:center;margin:0}
+  .table.cards td.cell-qty input[type=number]{flex:1 1 auto;min-width:0;width:100%;padding:10px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;text-align:center;background:#fff}
+  .table.cards td.cell-qty .btn{flex:0 0 auto;white-space:nowrap;padding:10px 16px}
+  .table.cards td.cell-actions form{display:block;margin:0}
 }
 
 /* الشحن والعروض */

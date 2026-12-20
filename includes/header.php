@@ -36,7 +36,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="css/style3.css?v=20261219b2">
+<link rel="stylesheet" href="css/style3.css?v=20261220b">
 <link rel="stylesheet" href="css/search.css?v=20261220a">
 </head>
 <body class="lang-<?= current_lang() ?>">
