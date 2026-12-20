@@ -407,6 +407,34 @@ if ($order):
     <?php endif; ?>
   </div>
 
+  <div class="panel">
+    <p style="margin:0 0 10px"><a class="btn sm" href="orders-export.php">تصدير الطلبات (CSV)</a> <span class="muted small">نسخة كاملة من كل الطلبات تفتحها على إكسل.</span></p>
+    <?php if (!$rows): ?>
+      <p class="muted">لسه مفيش طلبات.</p>
+    <?php else: ?>
+    <table class="table cards">
+      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الموبايل</th><th>تفاصيل زيادة</th><th>المحافظة</th><th>الإجمالي</th><th>الدفع</th><th>المستلم</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($rows as $o): ?>
+        <tr>
+          <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($o['refused'])): ?><br><span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></td>
+          <td data-label="العميل"><?= esc($o['name']) ?></td>
+          <td data-label="الموبايل"><?= esc($o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($o['phone2']) ?></span><?php endif; ?></td>
+          <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>
+          <td data-label="المحافظة"><?= esc(gov_name($o['governorate'])) ?></td>
+          <td data-label="الإجمالي"><?= money($o['total']) ?></td>
+          <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if (!empty($o['receipt_img'])): ?> <span class="badge" style="background:#eef7f0;color:#1f7a45">إيصال ✓</span><?php endif; ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
+          <td data-label="المستلم"><?php if ($o['status'] === 'new' || $o['status'] === 'cancelled'): ?><span class="muted">0.00</span><?php elseif ($o['status'] === 'delivered'): ?><b style="color:#1f7a45"><?= money((float)$o['total']) ?></b><?php elseif ((float)($o['deposit'] ?? 0) > 0): ?><b style="color:#1f7a45"><?= money((float)$o['deposit']) ?></b><?php else: ?><span class="muted" title="مفيش مقدم مسجل">0.00</span><?php endif; ?></td>
+          <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span></td>
+          <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
+          <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
+            <?php $oDigits = preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
+            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+
   <?php $freed = isset($_GET['freed']) ? (int)$_GET['freed'] : -1; if ($freed >= 0): ?>
     <div class="note-box" style="background:#eef7f0">
       <b>تم الحذف</b>
@@ -475,33 +503,6 @@ if ($order):
       <p class="muted small" style="margin:8px 0 0">مفيش حاجة بتتحذف قبل ما تشوف العدد والأكواد وتأكد.</p>
     <?php endif; ?>
   </div>
-  <div class="panel">
-    <p style="margin:0 0 10px"><a class="btn sm" href="orders-export.php">تصدير الطلبات (CSV)</a> <span class="muted small">نسخة كاملة من كل الطلبات تفتحها على إكسل.</span></p>
-    <?php if (!$rows): ?>
-      <p class="muted">لسه مفيش طلبات.</p>
-    <?php else: ?>
-    <table class="table cards">
-      <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الموبايل</th><th>تفاصيل زيادة</th><th>المحافظة</th><th>الإجمالي</th><th>الدفع</th><th>المستلم</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
-      <tbody>
-      <?php foreach ($rows as $o): ?>
-        <tr>
-          <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($o['refused'])): ?><br><span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></td>
-          <td data-label="العميل"><?= esc($o['name']) ?></td>
-          <td data-label="الموبايل"><?= esc($o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($o['phone2']) ?></span><?php endif; ?></td>
-          <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>
-          <td data-label="المحافظة"><?= esc(gov_name($o['governorate'])) ?></td>
-          <td data-label="الإجمالي"><?= money($o['total']) ?></td>
-          <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if (!empty($o['receipt_img'])): ?> <span class="badge" style="background:#eef7f0;color:#1f7a45">إيصال ✓</span><?php endif; ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
-          <td data-label="المستلم"><?php if ($o['status'] === 'new' || $o['status'] === 'cancelled'): ?><span class="muted">0.00</span><?php elseif ($o['status'] === 'delivered'): ?><b style="color:#1f7a45"><?= money((float)$o['total']) ?></b><?php elseif ((float)($o['deposit'] ?? 0) > 0): ?><b style="color:#1f7a45"><?= money((float)$o['deposit']) ?></b><?php else: ?><span class="muted" title="مفيش مقدم مسجل">0.00</span><?php endif; ?></td>
-          <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span></td>
-          <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
-          <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
-            <?php $oDigits = preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
-            <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a></td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
     <?php endif; ?>
   </div>
 <?php endif; ?>
