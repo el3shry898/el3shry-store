@@ -10,7 +10,7 @@ function pf_cat(string $slug) {
 }
 function pf_products(?array $cat): array {
   if (!$cat) return [];
-  $st = db()->prepare('SELECT * FROM products WHERE is_active=1 AND (category_id=? OR id IN (SELECT product_id FROM product_categories WHERE category_id=?)) ORDER BY id DESC LIMIT 24');
+  $st = db()->prepare('SELECT * FROM products WHERE is_active=1 AND (category_id=? OR id IN (SELECT product_id FROM product_categories WHERE category_id=?)) ORDER BY id DESC LIMIT 500');
   $st->execute([$cat['id'], $cat['id']]);
   return $st->fetchAll();
 }
