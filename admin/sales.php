@@ -168,6 +168,16 @@ if (!$isShop) {
     $known[$key] = ['name' => (string)$k['name'], 'b' => (float)$k['buy_price'], 's' => (float)$k['sell_price']];
     $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
   }
+  // أسعار الإكسسوارات من صفحة «تسعير الإكسسوارات» بتغلب آخر بيعة بنفس الاسم
+  try {
+    $ap = db()->query('SELECT name, buy_price, sell_price FROM acc_prices ORDER BY id DESC LIMIT 400')->fetchAll();
+    foreach ($ap as $k) {
+      $key = mb_strtolower(trim((string)$k['name']));
+      if ($key === '') continue;
+      $known[$key] = ['name' => (string)$k['name'], 'b' => (float)$k['buy_price'], 's' => (float)$k['sell_price']];
+      $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
+    }
+  } catch (Throwable $e) {}
 }
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
@@ -216,7 +226,7 @@ if (!$isShop) {
 <?php if ($kind !== 'exp'): ?>
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — لو بعته قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
+  <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — سعر الشرا والبيع بييجوا لوحدهم من صفحة «تسعير الإكسسوارات» أو من آخر بيعة بنفس الاسم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="<?= $edit ? 'save' : 'add' ?>">
