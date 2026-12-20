@@ -85,6 +85,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     db()->prepare('DELETE FROM product_drafts WHERE id=?')->execute([$id]);
     header('Location: drafts.php?deleted=1' . $back); exit;
   }
+
+  if ($action === 'delall_preview' || $action === 'delall_do') {
+    $selId = 0;
+    if ($cat !== '') {
+      $cs = db()->prepare('SELECT id FROM categories WHERE slug=?'); $cs->execute([$cat]); $cr = $cs->fetch();
+      if ($cr) { $selId = (int)$cr['id']; } else { $cat = ''; }
+    }
+    $q = 'SELECT id FROM product_drafts WHERE status=?'; $qa = [$st];
+    if ($selId) { $q .= ' AND category_id=?'; $qa[] = $selId; }
+    $sq = db()->prepare($q); $sq->execute($qa);
+    $ids = array_map('intval', array_column($sq->fetchAll(), 'id'));
+    if ($action === 'delall_preview') {
+      header('Location: drafts.php?delpreview=' . count($ids) . $back); exit;
+    }
+    if ($ids) {
+      $in = implode(',', $ids);
+      $rows = db()->query("SELECT images FROM product_drafts WHERE id IN ($in)")->fetchAll();
+      foreach ($rows as $r) {
+        $imgs = json_decode((string)$r['images'], true) ?: [];
+        foreach ($imgs as $im) { $pth = __DIR__ . '/../uploads/drafts/' . basename((string)$im); if (is_file($pth)) @unlink($pth); }
+      }
+      db()->prepare("DELETE FROM product_drafts WHERE id IN ($in)")->execute();
+    }
+    header('Location: drafts.php?delall=' . count($ids) . $back); exit;
+  }
 }
 
 require __DIR__ . '/includes/header.php';
@@ -111,6 +136,7 @@ $byStatus = []; foreach ($allCounts as $c) $byStatus[$c['status']] = (int)$c['n'
 <?php if (!empty($_GET['rejected'])): ?><div class="alert" style="background:#fdf3f3;border-color:#f0c0c0">تم رفض المسودة.</div><?php endif; ?>
 <?php if (!empty($_GET['restored'])): ?><div class="alert" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46">رجعت المسودة لقيد الانتظار.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#fdf3f3;border-color:#f0c0c0">تم حذف المسودة.</div><?php endif; ?>
+<?php if (isset($_GET['delall'])): ?><div class="alert" style="background:#fdf3f3;border-color:#f0c0c0">تم حذف <?= (int)$_GET['delall'] ?> مسودة من التاب ده. المنتجات المنشورة زي ما هي.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 
 <?php
@@ -137,6 +163,36 @@ $stLink = function (string $k) use ($st, $cat) {
     <?php foreach ($cats as $c): $n = $counts[(int)$c['id']] ?? 0; ?>
       <a class="btn sm<?= $cat === $c['slug'] ? ' primary' : '' ?>" href="drafts.php?<?= $st !== 'draft' ? 'st=' . esc($st) . '&' : '' ?>cat=<?= esc($c['slug']) ?>"><?= esc($c['name_ar']) ?> (<?= $n ?>)</a>
     <?php endforeach; ?>
+  </div>
+
+  <?php if (isset($_GET['delpreview'])): $dn = (int)$_GET['delpreview']; ?>
+    <div class="panel" style="background:#fdf3f3;border-color:#f0c0c0">
+      <h3 style="margin:0 0 6px">تأكيد حذف <?= $dn ?> مسودة</h3>
+      <p class="muted small" style="margin:0 0 8px">
+        هتمسح <?= $dn ?> مسودة من تاب «<?= esc($stLabel[$st]) ?>»<?= $sel ? ' في قسم «' . esc(cname($sel)) . '»' : ' في كل الأقسام' ?>.
+        المنتجات المنشورة مش هتتأثر — بيتحذف سجل المسودة بس.
+      </p>
+      <div class="row-actions">
+        <form method="post" style="margin:0">
+          <input type="hidden" name="csrf" value="<?= csrf() ?>">
+          <input type="hidden" name="action" value="delall_do">
+          <input type="hidden" name="st" value="<?= esc($st) ?>">
+          <input type="hidden" name="cat" value="<?= esc($cat) ?>">
+          <button class="btn danger">أيوه، احذف <?= $dn ?></button>
+        </form>
+        <a class="btn" href="drafts.php<?= $back !== '' ? '?' . esc(ltrim($back, '&')) : '' ?>">إلغاء</a>
+      </div>
+    </div>
+  <?php endif; ?>
+
+  <div class="row-actions" style="margin:0 0 14px">
+    <form method="post" style="margin:0">
+      <input type="hidden" name="csrf" value="<?= csrf() ?>">
+      <input type="hidden" name="action" value="delall_preview">
+      <input type="hidden" name="st" value="<?= esc($st) ?>">
+      <input type="hidden" name="cat" value="<?= esc($cat) ?>">
+      <button class="btn sm danger" <?= $list ? '' : 'disabled' ?>>حذف الكل في التاب ده (<?= count($list) ?>)</button>
+    </form>
   </div>
 
   <?php if (!$list): ?>
