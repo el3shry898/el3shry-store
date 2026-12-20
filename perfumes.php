@@ -31,9 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '')
   $row = null;
   foreach ($pfMixes as $m) { if ((int)$m['id'] === $mid) { $row = $m; break; } }
   if (!$row) $mixErr = 'اختار نوع البرفان الأول.';
-  elseif (!isset($pfSizeKeys[$size]) || $row[$size] === null) $mixErr = 'اختار الحجم أو التيستر المتاح للخلطة دي.';
+  elseif (!isset($pfSizeKeys[$size]) || $row[$size] === null) $mixErr = 'اختار الحجم أو التيستر المتاح للبرفان ده.';
   else {
-    cart_add_custom('برفان تركيب — ' . $row['name'], (float)$row[$size], $qty, ['mix' => (string)$row['name'], 'size' => $pfSizeKeys[$size]]);
+    cart_add_custom((string)$row['name'], (float)$row[$size], $qty, ['size' => $pfSizeKeys[$size]]);
     header('Location: cart.php'); exit;
   }
 }
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '')
   if (mb_strlen($customVal) < 3) $customErr = 'اكتب نوع برفانك المفضل (٣ حروف على الأقل).';
   elseif (!isset($pfSizeKeys[$csize])) $customErr = 'اختار الحجم أو التيستر.';
   else {
-    cart_add_custom('برفان تركيب — ' . $customVal, 0.0, $cqty, ['mix' => $customVal, 'size' => $pfSizeKeys[$csize], 'pending' => 1]);
+    cart_add_custom($customVal, 0.0, $cqty, ['size' => $pfSizeKeys[$csize], 'pending' => 1]);
     header('Location: cart.php'); exit;
   }
 }
@@ -94,12 +94,12 @@ require __DIR__ . '/includes/header.php';
 </style>
 <div class="pf-head">
   <h1 class="page-title" style="margin:0">برفانات</h1>
-  <p class="muted small" style="margin:0">برفانات جاهزة أصلية، وبرفانات تركيب بتعملها على مزاجك — وتيسترات تجربها قبل ما تطلب.</p>
+  <p class="muted small" style="margin:0">برفانات جاهزة أصلية، وبرفان على مزاجك تعمله بنفسك — وتيسترات تجربها قبل ما تطلب.</p>
 </div>
 
 <div class="pf-tabs" role="tablist">
   <button type="button" class="pf-tab<?= $mixOpen ? '' : ' on' ?>" data-panel="ready" role="tab" aria-selected="<?= $mixOpen ? 'false' : 'true' ?>">برفانات جاهزة</button>
-  <button type="button" class="pf-tab<?= $mixOpen ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixOpen ? 'true' : 'false' ?>">برفانات تركيب</button>
+  <button type="button" class="pf-tab<?= $mixOpen ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixOpen ? 'true' : 'false' ?>">برفانك المفضل</button>
 </div>
 
 <section class="pf-panel" id="pf-ready">
@@ -127,15 +127,9 @@ require __DIR__ . '/includes/header.php';
   <?php if ($customErr !== ''): ?><div class="pf-err"><?= esc($customErr) ?></div><?php endif; ?>
 
 
-  <?php if (!$pfMixes): ?>
-    <div class="pf-note">
-      <b>لسه مفيش خلطات متاحة.</b>
-      <p class="muted small" style="margin:6px 0 12px">أول ما تتضاف الخلطات بأسعارها في الأدمن هتظهر هنا، والزبون يختار ويطلب من الموقع.</p>
-      <a class="btn primary" target="_blank" rel="noopener" href="<?= esc(wa_link('عايز أعرف الخلطات المتاحة')) ?>">اسأل عن الخلطات على واتساب</a>
-    </div>
-  <?php else: ?>
+  <?php if ($pfMixes): ?>
     <div class="pf-note" style="margin:0 0 18px">
-      <b style="font-size:1.05rem">برفانات تركيب — على مزاجك</b>
+      <b style="font-size:1.05rem">برفانك المفضل — على مزاجك</b>
       <p class="muted small" style="margin:6px 0 0">اختار نوع البرفان، بعدها اختار الحجم أو التيستر، والسعر يظهر لوحده. التيستر للتجربة قبل ما تطلب الحجم الكبير.</p>
     </div>
     <div class="pf-mix-grid">
@@ -181,8 +175,8 @@ require __DIR__ . '/includes/header.php';
   <?php endif; ?>
 
   <div class="pf-note" id="pf-custom" style="margin:18px 0 0">
-    <b style="font-size:1.05rem">مش لاقي نوعك المفضل؟ اكتبه بنفسك</b>
-    <p class="muted small" style="margin:6px 0 0">اكتب نوع برفانك المفضل بكلامك واختار الحجم أو التيستر. مفيش سعر هنا — بنجهّزه وبنحدد سعره ونبعتهولك، وبعدها تقدر تدفع.</p>
+    <b style="font-size:1.05rem">اطلب برفانك المفضل</b>
+    <p class="muted small" style="margin:6px 0 0">قولنا اسم البرفان اللي بتحبه واختار الحجم أو التيستر. مفيش سعر هنا — بنجهّزه وبنحدد سعره ونبعتهولك، وبعدها تقدر تدفع.</p>
     <form method="post" action="#pf-mix" style="display:grid;gap:14px;margin-top:14px">
       <input type="hidden" name="pf_action" value="custom">
       <div>
