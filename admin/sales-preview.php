@@ -75,6 +75,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     db()->prepare('DELETE FROM sales WHERE id=? AND channel=?')->execute([(int)($_POST['id'] ?? 0), $ch]);
     header('Location: ' . $back . '&deleted=1'); exit;
   }
+  if ($isShop && ($action === 'exp_add' || $action === 'exp_save' || $action === 'exp_del')) {
+    if ($action === 'exp_del') {
+      db()->prepare('DELETE FROM shop_expenses WHERE id=?')->execute([(int)($_POST['id'] ?? 0)]);
+      header('Location: ' . $back . '&expdel=1'); exit;
+    }
+    $eid = (int)($_POST['id'] ?? 0);
+    $etitle = trim((string)($_POST['title'] ?? ''));
+    $eamount = (float)($_POST['amount'] ?? 0);
+    $eday = trim((string)($_POST['spent_on'] ?? ''));
+    $enote = trim((string)($_POST['note'] ?? ''));
+    if (mb_strlen($etitle) < 2) $errors[] = 'اكتب اسم المصروف.';
+    if ($eamount <= 0) $errors[] = 'اكتب مبلغ المصروف.';
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $eday)) $eday = date('Y-m-d');
+    if (!$errors) {
+      if ($action === 'exp_add') {
+        db()->prepare('INSERT INTO shop_expenses (title,amount,spent_on,note) VALUES (?,?,?,?)')
+          ->execute([$etitle, $eamount, $eday, ($enote !== '' ? $enote : null)]);
+      } else {
+        db()->prepare('UPDATE shop_expenses SET title=?, amount=?, spent_on=?, note=? WHERE id=?')
+          ->execute([$etitle, $eamount, $eday, ($enote !== '' ? $enote : null), $eid]);
+      }
+      header('Location: ' . $back . '&expsaved=1'); exit;
+    }
+  }
 }
 
 $edit = null;
@@ -122,6 +146,13 @@ if (!$isShop) {
   $shopAll = $sum('channel=?', ['shop']);
   $exp = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses');
   $expM = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses WHERE YEAR(spent_on)=YEAR(CURDATE()) AND MONTH(spent_on)=MONTH(CURDATE())');
+  $expRows = db()->query('SELECT * FROM shop_expenses ORDER BY spent_on DESC, id DESC LIMIT 300')->fetchAll();
+  $expEdit = null;
+  $expEditId = (int)($_GET['expedit'] ?? 0);
+  if ($expEditId) {
+    $stE = db()->prepare('SELECT * FROM shop_expenses WHERE id=?'); $stE->execute([$expEditId]);
+    $expEdit = $stE->fetch() ?: null;
+  }
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? GROUP BY name ORDER BY q DESC LIMIT 1', ['shop', $kind]);
   $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? ORDER BY sold_on DESC, id DESC LIMIT 300');
@@ -140,6 +171,8 @@ if (!$isShop) {
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
+<?php if (!empty($_GET['expsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حفظ المصروف.</div><?php endif; ?>
+<?php if (!empty($_GET['expdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف المصروف.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 
 <?php if (!$isShop): ?>
@@ -172,7 +205,6 @@ if (!$isShop) {
   <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
   <div class="stat"><b><?= money((float)$accM['rev'] - (float)$accM['cost'] + (float)$fixM['rev'] - (float)$fixM['cost']) ?></b><span>ربح المحل الشهر ده</span></div>
 </div>
-<p style="margin:0 0 18px"><a class="btn" href="expenses-preview.php">صفحة المصروفات</a></p>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
   <?php foreach ($KINDS as $k => $lbl): ?>
     <a class="btn<?= $kind === $k ? ' primary' : '' ?>" href="<?= esc($self . '?ch=shop&kind=' . $k) ?>" style="text-decoration:none"><?= esc($lbl) ?></a>
@@ -246,6 +278,55 @@ if (!$isShop) {
   <p class="muted small">إجمالي اللي ظاهر: بيع <?= money($kTot['rev']) ?> · شرا <?= money($kTot['cost']) ?> · ربح <?= money((float)$kTot['rev'] - (float)$kTot['cost']) ?></p>
   <?php endif; ?>
 </div>
+
+<?php if ($isShop): ?>
+<div class="panel">
+  <h2>المصروفات (<?= count($expRows) ?>)</h2>
+  <p class="muted small" style="margin:-6px 0 12px">اكتب مصاريف المحل: إيجار، كهربا، قطع غيار، أي حاجة بتدفعها. إجمالي المصروفات وصافي المحل فوق بيتحسبوا منها على طول.</p>
+  <div class="stats">
+    <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+    <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
+    <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$exp['s']) ?></b><span>صافي المحل</span></div>
+  </div>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="<?= $expEdit ? 'exp_save' : 'exp_add' ?>">
+    <?php if ($expEdit): ?><input type="hidden" name="id" value="<?= (int)$expEdit['id'] ?>"><?php endif; ?>
+    <label>المصروف<input name="title" value="<?= esc($expEdit['title'] ?? '') ?>" required placeholder="مثال: إيجار المحل"></label>
+    <label>المبلغ (ج.م)<input type="number" step="0.01" min="0" name="amount" value="<?= esc($expEdit['amount'] ?? '') ?>" required placeholder="0"></label>
+    <label>التاريخ<input type="date" name="spent_on" value="<?= esc($expEdit['spent_on'] ?? date('Y-m-d')) ?>"></label>
+    <label>ملاحظة (اختياري)<input name="note" value="<?= esc($expEdit['note'] ?? '') ?>"></label>
+    <div style="display:flex;align-items:end;gap:8px">
+      <button class="btn primary"><?= $expEdit ? 'حفظ التعديل' : 'إضافة المصروف' ?></button>
+      <?php if ($expEdit): ?><a class="btn" href="<?= esc($back) ?>">إلغاء</a><?php endif; ?>
+    </div>
+  </form>
+  <?php if (!$expRows): ?>
+    <p class="muted">لسه مفيش مصروفات متسجلة.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>التاريخ</th><th>المصروف</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($expRows as $x): ?>
+      <tr>
+        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($x['spent_on']))) ?></td>
+        <td data-label="المصروف"><?= esc($x['title']) ?></td>
+        <td data-label="المبلغ"><b><?= money($x['amount']) ?></b></td>
+        <td data-label="ملاحظة"><?= $x['note'] ? esc($x['note']) : '<span class="muted">—</span>' ?></td>
+        <td style="white-space:nowrap">
+          <a class="btn sm" href="<?= esc($back . '&expedit=' . (int)$x['id']) ?>">تعديل</a>
+          <form method="post" style="display:inline" onsubmit="return confirm('تحذف المصروف ده؟')">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="exp_del"><input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
+            <button class="btn sm">حذف</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <script>
 (function () {
