@@ -95,15 +95,26 @@ function admin_can_edit_here(): bool {
 
 function admin_forbidden(string $title, string $text): void {
   http_response_code(403);
+  // لو الحساب ملوش أي صلاحية، مفيش صفحة يروحلها — فالخروج والدخول بحساب تاني هو التصرف الصح
+  $home = admin_home_url();
+  $links = '';
+  if ($home !== '') {
+    $links .= '<p style="margin:0 0 10px"><a href="' . htmlspecialchars($home, ENT_QUOTES, 'UTF-8') . '">رجوع للوحة التحكم</a></p>';
+    $links .= '<p style="margin:0"><a href="logout.php" style="font-weight:600;color:#7a5a10">تسجيل الخروج والدخول بحساب تاني</a></p>';
+  } else {
+    $links .= '<p style="margin:0"><a href="logout.php" class="btnx">تسجيل الخروج والدخول بحساب تاني</a></p>';
+  }
   echo '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
     . '<meta name="viewport" content="width=device-width, initial-scale=1">'
     . '<title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title>'
     . '<style>body{font-family:system-ui,"Segoe UI",sans-serif;background:#f6f2e9;color:#1f1a12;margin:0}'
     . '.bx{max-width:520px;margin:12vh auto;background:#fff;border:1px solid #e6ddc9;border-radius:16px;padding:26px 24px;text-align:center;line-height:1.9}'
-    . 'a{color:#8a6a12;font-weight:700}</style></head><body><div class="bx">'
+    . 'a{color:#8a6a12;font-weight:700;text-decoration:none}'
+    . '.btnx{display:inline-block;background:#1f1a12;color:#fff !important;border-radius:10px;padding:10px 18px;font-weight:700}'
+    . '</style></head><body><div class="bx">'
     . '<h2 style="margin:0 0 10px">' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</h2>'
-    . '<p style="margin:0 0 14px">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>'
-    . '<p style="margin:0"><a href="index.php">رجوع للوحة التحكم</a></p></div></body></html>';
+    . '<p style="margin:0 0 16px">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>'
+    . $links . '</div></body></html>';
   exit;
 }
 
