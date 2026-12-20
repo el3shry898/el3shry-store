@@ -27,7 +27,7 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261219z5">
+<link rel="stylesheet" href="../css/style.css?v=20261221m1">
 <script src="../js/app.js?v=20261220a" defer></script>
 <style>
 .admin-side{width:300px}
@@ -64,8 +64,13 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
 </style>
 </head>
 <body>
+<div class="admin-veil" id="adminVeil"></div>
+<div class="admin-mobilebar">
+  <button class="mb-burger" id="adminBurger" type="button" aria-label="القائمة" aria-expanded="false">☰</button>
+  <span class="mb-title"><?= esc($title) ?></span>
+</div>
 <div class="admin-shell">
-  <aside class="admin-side">
+  <aside class="admin-side" id="adminSide">
     <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-wrap"><span class="owner-name">مهندس محمد العشري</span><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></span></div>
     <?php if ($canSee('dash')): ?>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
@@ -171,3 +176,22 @@ $wmTiles = str_repeat('<span class="wm-t"><b class="wm-ar" dir="rtl">محمد ا
 .wm-en{font-size:15px;letter-spacing:.6px;color:rgba(31,26,18,.085)}
 @media print{.wm{position:fixed;inset:0;z-index:9000}}
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var b = document.getElementById('adminBurger');
+  var s = document.getElementById('adminSide');
+  var v = document.getElementById('adminVeil');
+  if (!b || !s) return;
+  function close() { document.body.classList.remove('admin-menu-open'); s.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }
+  b.addEventListener('click', function () {
+    var on = !s.classList.contains('open');
+    document.body.classList.toggle('admin-menu-open', on);
+    s.classList.toggle('open', on);
+    b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  });
+  if (v) v.addEventListener('click', close);
+  s.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { if (window.innerWidth <= 900) close(); }); });
+  window.addEventListener('resize', function () { if (window.innerWidth > 900) close(); });
+});
+</script>
