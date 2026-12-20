@@ -212,7 +212,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
   // الكاش: عملية سحب/إيداع، تعديل رصيد، أو ضبط الأرصدة
   if ($isShop && in_array($action, ['cash_add', 'cash_del', 'cash_adj', 'cash_set'], true)) {
-    $cashBack = $self . '?ch=shop&kind=cash&m=' . $month;
+    $cashCt = in_array((string)($_POST['ct'] ?? ''), ['add','adj','all'], true) ? (string)$_POST['ct'] : 'add';
+    $cashBack = $self . '?ch=shop&kind=cash&m=' . $month . '&ct=' . $cashCt;
     $balRow = ['w' => 0, 'c' => 0];
     try { $balRow = db()->query('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash')->fetch() ?: $balRow; } catch (Throwable $e) {}
     $curW = round((float)($balRow['w'] ?? 0), 2);
@@ -768,7 +769,15 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 .cash-amt b{font-size:1.05rem}
 </style>
 
-<div class="panel">
+
+<?php $ct = in_array((string)($_GET['ct'] ?? ''), ['add','adj','all'], true) ? (string)$_GET['ct'] : 'add'; ?>
+<div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
+  <a class="btn<?= $ct === 'add' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=add">تسجيل حركة</a>
+  <a class="btn<?= $ct === 'adj' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=adj">تعديل الأرصدة</a>
+  <a class="btn<?= $ct === 'all' ? ' primary' : '' ?>" style="text-decoration:none" href="sales.php?ch=shop&amp;kind=cash&amp;m=<?= esc($month) ?>&amp;ct=all">كل الحركات</a>
+</div>
+
+<?php ob_start(); ?><div class="panel">
   <h2>أرصدة الكاش دلوقتي</h2>
   <p class="muted small" style="margin:-6px 0 12px">دي الأرصدة الحالية (مش مرتبطة بالشهر اللي فوق) — بتتحرك لوحدها مع كل عملية سحب أو إيداع.</p>
   <div class="cash-bal">
@@ -779,12 +788,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <p class="muted small" style="margin:12px 0 0">الكاش منفصل تمامًا عن المحل: مش داخل في صافي المحل ولا في الرصيد المرحّل ولا في مبيعات الإكسسوارات والشحن والمصروفات. العمولة هي ربحك لوحدها، ومش بتتضاف لأي رصيد.</p>
 </div>
 
-<div class="panel">
+<?php $cashBalPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>تسجيل عملية كاش</h2>
   <p class="muted small" style="margin:-6px 0 12px"><b>سحب:</b> العميل بيسحب كاش منك — بتديله كاش من إيدك والمبلغ بيدخل المحفظة (المحفظة تزيد والنقدي يقل).<br><b>إيداع:</b> العميل بيدفعلك كاش وبتبعتهوله من المحفظة (النقدي يزيد والمحفظة تقل).</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_add">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>النوع
       <select name="optype" id="cash-optype">
         <option value="withdraw">سحب (العميل بياخد كاش)</option>
@@ -801,12 +812,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashAddPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>تعديل رصيد يدوي</h2>
   <p class="muted small" style="margin:-6px 0 12px">لو حطيت فلوس في المحفظة من بره، أو خدت كاش من الإيد للجيب — سجّلها هنا بسببها. الحركة بتتسجل في الليستة تحت ومينفعش تنزل الرصيد تحت الصفر.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_adj">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>على إيه
       <select name="adj_where">
         <option value="wallet">المحفظة</option>
@@ -826,12 +839,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashAdjPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>ضبط الأرصدة الافتتاحية</h2>
   <p class="muted small" style="margin:-6px 0 12px">اكتب الرصيد اللي المفروض يكون دلوقتي في المحفظة وفي إيدك، والنظام يسجّل الفرق لوحده في الليستة.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="cash_set">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
     <label>رصيد المحفظة (ج.م)<input type="number" step="0.01" min="0" name="set_wallet" value="<?= esc(number_format($cashW, 2, '.', '')) ?>" required></label>
     <label>النقدي في إيدك (ج.م)<input type="number" step="0.01" min="0" name="set_cash" value="<?= esc(number_format($cashC, 2, '.', '')) ?>" required></label>
     <label>التاريخ<input type="date" name="on_date" value="<?= esc($formDay) ?>"></label>
@@ -839,7 +854,8 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </form>
 </div>
 
-<div class="panel">
+<?php $cashSetPanel = ob_get_clean(); ?>
+<?php ob_start(); ?><div class="panel">
   <h2>حركات الكاش — <?= esc($mLabelMonth) ?> (<?= count($cashRows) ?>)</h2>
   <?php if (!$cashRows): ?>
     <p class="muted">لسه مفيش حركات كاش في الشهر ده.</p>
@@ -871,6 +887,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
           <form method="post" style="display:inline" onsubmit="return confirm('تحذف الحركة دي؟ الأرصدة هتترجع زي ما كانت قبلها.')">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="cash_del">
+    <input type="hidden" name="ct" value="<?= esc($ct) ?>">
             <input type="hidden" name="id" value="<?= (int)$cr['id'] ?>">
             <button class="btn sm">حذف</button>
           </form>
@@ -881,6 +898,19 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </table>
   <?php endif; ?>
 </div>
+<?php $cashLogPanel = ob_get_clean(); ?>
+
+<?php if ($ct === 'add'): ?>
+<?= $cashAddPanel ?>
+<?= $cashBalPanel ?>
+<?php elseif ($ct === 'adj'): ?>
+<?= $cashAdjPanel ?>
+<?= $cashSetPanel ?>
+<?= $cashBalPanel ?>
+<?php else: ?>
+<?= $cashBalPanel ?>
+<?= $cashLogPanel ?>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if (!$isShop || $kind === 'acc' || $kind === 'fix'): ?>
