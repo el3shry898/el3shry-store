@@ -99,7 +99,7 @@ require __DIR__ . '/includes/header.php';
 
 <div class="pf-tabs" role="tablist">
   <button type="button" class="pf-tab<?= $mixOpen ? '' : ' on' ?>" data-panel="ready" role="tab" aria-selected="<?= $mixOpen ? 'false' : 'true' ?>">برفانات جاهزة</button>
-  <button type="button" class="pf-tab<?= $mixOpen ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixOpen ? 'true' : 'false' ?>">برفانك المفضل</button>
+  <button type="button" class="pf-tab<?= $mixOpen ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixOpen ? 'true' : 'false' ?>">تركيب برفانك المفضل</button>
 </div>
 
 <section class="pf-panel" id="pf-ready">
