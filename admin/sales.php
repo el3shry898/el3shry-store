@@ -3,14 +3,14 @@ $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
 $kind = $isShop ? (string)($_GET['kind'] ?? 'acc') : '';
-if ($isShop && !in_array($kind, ['acc', 'fix'], true)) $kind = 'acc';
+if ($isShop && !in_array($kind, ['acc', 'fix', 'exp'], true)) $kind = 'acc';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة'];
+$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'exp' => 'المصروفات'];
 
 try {
   db()->exec("CREATE TABLE IF NOT EXISTS sales (
@@ -154,13 +154,14 @@ if (!$isShop) {
     $expEdit = $stE->fetch() ?: null;
   }
   $kTot = $kind === 'fix' ? $fix : $acc;
-  $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? GROUP BY name ORDER BY q DESC LIMIT 1', ['shop', $kind]);
-  $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? ORDER BY sold_on DESC, id DESC LIMIT 300');
-  $rows->execute(['shop', $kind]); $rows = $rows->fetchAll();
-  $prods = [];
-  $known = []; $knownJs = [];
-  $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? AND kind=? ORDER BY id DESC LIMIT 400');
-  $kn->execute(['shop', $kind]);
+  $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
+  if ($kind !== 'exp') {
+    $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? GROUP BY name ORDER BY q DESC LIMIT 1', ['shop', $kind]);
+    $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? ORDER BY sold_on DESC, id DESC LIMIT 300');
+    $rows->execute(['shop', $kind]); $rows = $rows->fetchAll();
+  }
+  $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? ORDER BY id DESC LIMIT 400');
+  $kn->execute(['shop']);
   foreach ($kn->fetchAll() as $k) {
     $key = mb_strtolower(trim((string)$k['name']));
     if ($key === '' || isset($known[$key])) continue;
@@ -212,6 +213,7 @@ if (!$isShop) {
 </div>
 <?php endif; ?>
 
+<?php if ($kind !== 'exp'): ?>
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
   <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — لو بعته قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
@@ -278,8 +280,9 @@ if (!$isShop) {
   <p class="muted small">إجمالي اللي ظاهر: بيع <?= money($kTot['rev']) ?> · شرا <?= money($kTot['cost']) ?> · ربح <?= money((float)$kTot['rev'] - (float)$kTot['cost']) ?></p>
   <?php endif; ?>
 </div>
+<?php endif; ?>
 
-<?php if ($isShop): ?>
+<?php if ($isShop && $kind === 'exp'): ?>
 <div class="panel">
   <h2>المصروفات (<?= count($expRows) ?>)</h2>
   <p class="muted small" style="margin:-6px 0 12px">اكتب مصاريف المحل: إيجار، كهربا، قطع غيار، أي حاجة بتدفعها. إجمالي المصروفات وصافي المحل فوق بيتحسبوا منها على طول.</p>
