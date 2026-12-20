@@ -10,7 +10,7 @@ require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'exp' => 'المصروفات', 'ship' => 'الشحن'];
+$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
 $RC_TYPES = ['credit' => 'رصيد', 'net' => 'نت', 'bundle' => 'باقة'];
 
 
@@ -447,11 +447,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   </div>
 </div>
 <?php if ($kind !== 'ship') $carryBox(); ?>
-<div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
-  <?php foreach ($KINDS as $k => $lbl): ?>
-    <a class="btn<?= $kind === $k ? ' primary' : '' ?>" href="<?= esc($self . '?ch=shop&kind=' . $k) ?>" style="text-decoration:none"><?= esc($lbl) ?></a>
-  <?php endforeach; ?>
-</div>
+<?php $tabCurrent = $kind; include __DIR__ . '/includes/shop-tabs.php'; ?>
 <?php endif; ?>
 
 <?php if ($isShop && $kind === 'ship'): ?>

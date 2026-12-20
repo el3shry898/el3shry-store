@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare('UPDATE acc_prices SET name=?, buy_price=?, sell_price=?, note=? WHERE id=?')
           ->execute([$name, $buy, $sell, ($note !== '' ? $note : null), $id]);
       }
-      header('Location: ' . $self . '?saved=1'); exit;
+      header('Location: ' . $self . '?saved=1&m=' . urlencode((string)($_GET['m'] ?? ''))); exit;
     }
   }
   if ($action === 'del') {
@@ -66,6 +66,12 @@ require __DIR__ . '/includes/header.php';
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 
+<?php
+$month = (string)($_GET['m'] ?? date('Y-m'));
+if (!preg_match('/^\d{4}-\d{2}$/', $month)) $month = date('Y-m');
+$tabCurrent = 'prices';
+include __DIR__ . '/includes/shop-tabs.php';
+?>
 <p class="muted small">تسعير الإكسسوارات لوحده: تكتب اسم الإكسسوار وسعر الشرا وسعر البيع، والسعر بيتحفظ من غير ما تسجل بيعة. لما تيجي تسجّل بيعة إكسسوار في «مبيعات المحل» وتكتب نفس الاسم، سعر الشرا والبيع بييجوا من هنا لوحدهم.</p>
 
 <div class="stats">
