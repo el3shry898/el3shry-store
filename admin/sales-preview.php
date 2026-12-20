@@ -1,0 +1,190 @@
+<?php
+$ch = (string)($_GET['ch'] ?? 'store');
+if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
+$isShop = $ch === 'shop';
+$active = $isShop ? 'sales-shop' : 'sales-store';
+$title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
+require __DIR__ . '/includes/auth.php';
+$a = require_admin();
+$errors = [];
+$self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
+$back = $self . '?ch=' . $ch;
+
+try {
+  db()->exec("CREATE TABLE IF NOT EXISTS sales (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    channel VARCHAR(10) NOT NULL,
+    product_id INT NULL,
+    name VARCHAR(150) NOT NULL,
+    buy_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    sell_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 1,
+    sold_on DATE NOT NULL,
+    customer VARCHAR(100) NULL,
+    note VARCHAR(300) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (channel, sold_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  csrf_check();
+  $action = (string)($_POST['action'] ?? '');
+  if ($action === 'add' || $action === 'save') {
+    $id = (int)($_POST['id'] ?? 0);
+    $name = trim((string)($_POST['name'] ?? ''));
+    $pid = (int)($_POST['product_id'] ?? 0);
+    $buy = (float)($_POST['buy_price'] ?? 0);
+    $sell = (float)($_POST['sell_price'] ?? 0);
+    $qty = max(1, (int)($_POST['qty'] ?? 1));
+    $day = trim((string)($_POST['sold_on'] ?? ''));
+    $cust = trim((string)($_POST['customer'] ?? ''));
+    $note = trim((string)($_POST['note'] ?? ''));
+    if (mb_strlen($name) < 2) $errors[] = 'اكتب اسم المنتج.';
+    if ($sell <= 0) $errors[] = 'اكتب سعر البيع.';
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) $day = date('Y-m-d');
+    if (!$errors) {
+      if ($action === 'add') {
+        db()->prepare('INSERT INTO sales (channel,product_id,name,buy_price,sell_price,qty,sold_on,customer,note) VALUES (?,?,?,?,?,?,?,?,?)')
+          ->execute([$ch, $pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null)]);
+      } else {
+        db()->prepare('UPDATE sales SET product_id=?, name=?, buy_price=?, sell_price=?, qty=?, sold_on=?, customer=?, note=? WHERE id=? AND channel=?')
+          ->execute([$pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null), $id, $ch]);
+      }
+      header('Location: ' . $back . '&saved=1'); exit;
+    }
+  }
+  if ($action === 'del') {
+    db()->prepare('DELETE FROM sales WHERE id=? AND channel=?')->execute([(int)($_POST['id'] ?? 0), $ch]);
+    header('Location: ' . $back . '&deleted=1'); exit;
+  }
+}
+
+$edit = null;
+$editId = (int)($_GET['edit'] ?? 0);
+if ($editId) {
+  $st = db()->prepare('SELECT * FROM sales WHERE id=? AND channel=?');
+  $st->execute([$editId, $ch]);
+  $edit = $st->fetch() ?: null;
+}
+
+require __DIR__ . '/includes/header.php';
+
+$one = function (string $sql, array $args = []) {
+  $st = db()->prepare($sql); $st->execute($args); return $st->fetch() ?: [];
+};
+$tot = $one('SELECT COUNT(*) n, COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE channel=?', [$ch]);
+$mon = $one("SELECT COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE channel=? AND YEAR(sold_on)=YEAR(CURDATE()) AND MONTH(sold_on)=MONTH(CURDATE())", [$ch]);
+$best = $one('SELECT name, SUM(qty) q, SUM(sell_price*qty) rev FROM sales WHERE channel=? GROUP BY name ORDER BY q DESC, rev DESC LIMIT 1', [$ch]);
+$rows = db()->prepare('SELECT * FROM sales WHERE channel=? ORDER BY sold_on DESC, id DESC LIMIT 300');
+$rows->execute([$ch]);
+$rows = $rows->fetchAll();
+$prods = db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
+  (SELECT d.source_price FROM product_drafts d WHERE d.product_id=p.id AND d.source_price IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS buy
+  FROM products p ORDER BY p.id DESC')->fetchAll();
+$rev = (float)$tot['rev']; $cost = (float)$tot['cost'];
+$mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
+?>
+<?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
+<?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
+<?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
+
+<p class="muted small">
+  <?php if ($isShop): ?>
+    كل بيعة في المحل بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المتجر ومش بتلمس مخزون الموقع.
+  <?php else: ?>
+    كل بيعة في المتجر (الموقع) بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المحل ومش بتلمس مخزون الموقع.
+  <?php endif; ?>
+</p>
+
+<div class="stats">
+  <div class="stat"><b><?= money($rev) ?></b><span>إجمالي البيع</span></div>
+  <div class="stat"><b><?= money($rev - $cost) ?></b><span>إجمالي الربح</span></div>
+  <div class="stat"><b><?= money($mrev - $mcost) ?></b><span>ربح الشهر ده</span></div>
+  <div class="stat"><b><?= (int)$tot['q'] ?></b><span>عدد القطع المباعة</span></div>
+  <div class="stat"><b><?= money($mrev) ?></b><span>بيع الشهر ده</span></div>
+</div>
+<div class="stats">
+  <div class="stat"><b><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
+  <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
+  <div class="stat"><b><?= money($cost) ?></b><span>إجمالي الشرا</span></div>
+</div>
+
+<div class="panel">
+  <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?></h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="<?= $edit ? 'save' : 'add' ?>">
+    <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
+    <label>المنتج من القائمة (اختياري)
+      <select id="pf-pick">
+        <option value="">— اكتب الاسم تحت —</option>
+        <?php foreach ($prods as $p): ?>
+          <option value="<?= (int)$p['id'] ?>" data-name="<?= esc($p['name_ar']) ?>" data-buy="<?= (float)($p['buy'] ?? 0) ?>" data-sell="<?= (float)$p['price'] ?>"><?= esc($p['name_ar']) ?><?= $p['sku'] ? ' — ' . esc($p['sku']) : '' ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label>اسم المنتج<input name="name" id="pf-name" value="<?= esc($edit['name'] ?? '') ?>" required placeholder="مثال: برفان تركي 50 مل"></label>
+    <input type="hidden" name="product_id" id="pf-pid" value="<?= (int)($edit['product_id'] ?? 0) ?>">
+    <label>سعر الشرا (ج.م)<input type="number" step="0.01" min="0" name="buy_price" id="pf-buy" value="<?= esc($edit['buy_price'] ?? '') ?>" placeholder="0"></label>
+    <label>سعر البيع (ج.م)<input type="number" step="0.01" min="0" name="sell_price" id="pf-sell" value="<?= esc($edit['sell_price'] ?? '') ?>" required placeholder="0"></label>
+    <label>الكمية<input type="number" min="1" name="qty" value="<?= (int)($edit['qty'] ?? 1) ?>"></label>
+    <label>التاريخ<input type="date" name="sold_on" value="<?= esc($edit['sold_on'] ?? date('Y-m-d')) ?>"></label>
+    <label>اسم العميل (اختياري)<input name="customer" value="<?= esc($edit['customer'] ?? '') ?>"></label>
+    <label>ملاحظة (اختياري)<input name="note" value="<?= esc($edit['note'] ?? '') ?>"></label>
+    <div style="display:flex;align-items:end;gap:8px">
+      <button class="btn primary"><?= $edit ? 'حفظ التعديل' : 'تسجيل البيعة' ?></button>
+      <?php if ($edit): ?><a class="btn" href="<?= esc($back) ?>">إلغاء</a><?php endif; ?>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>البيعات (<?= count($rows) ?>)</h2>
+  <?php if (!$rows): ?>
+    <p class="muted">لسه مفيش بيعات متسجلة هنا.</p>
+  <?php else: ?>
+  <table class="table cards">
+    <thead><tr><th>التاريخ</th><th>المنتج</th><th>العميل</th><th>الكمية</th><th>شرا</th><th>بيع</th><th>ربح</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($rows as $r): $pr = ((float)$r['sell_price'] - (float)$r['buy_price']) * (int)$r['qty']; ?>
+      <tr>
+        <td data-label="التاريخ" class="muted small"><?= esc(date('d/m/Y', strtotime($r['sold_on']))) ?></td>
+        <td data-label="المنتج"><?= esc($r['name']) ?><?= $r['note'] ? '<div class="muted small">' . esc($r['note']) . '</div>' : '' ?></td>
+        <td data-label="العميل"><?= $r['customer'] ? esc($r['customer']) : '<span class="muted">—</span>' ?></td>
+        <td data-label="الكمية"><?= (int)$r['qty'] ?></td>
+        <td data-label="شرا"><?= money($r['buy_price']) ?></td>
+        <td data-label="بيع"><?= money($r['sell_price']) ?></td>
+        <td data-label="ربح"><?= money($pr) ?></td>
+        <td style="white-space:nowrap">
+          <a class="btn sm" href="<?= esc($back . '&edit=' . (int)$r['id']) ?>">تعديل</a>
+          <form method="post" style="display:inline" onsubmit="return confirm('تحذف البيعة دي؟')">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="del">
+            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+            <button class="btn sm">حذف</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</div>
+
+<script>
+(function () {
+  var pick = document.getElementById('pf-pick');
+  if (!pick) return;
+  pick.addEventListener('change', function () {
+    var o = pick.options[pick.selectedIndex];
+    if (!o || !o.value) { document.getElementById('pf-pid').value = '0'; return; }
+    document.getElementById('pf-pid').value = o.value;
+    document.getElementById('pf-name').value = o.getAttribute('data-name') || '';
+    var buy = parseFloat(o.getAttribute('data-buy') || '0');
+    var sell = parseFloat(o.getAttribute('data-sell') || '0');
+    if (buy > 0) document.getElementById('pf-buy').value = buy.toFixed(2);
+    if (sell > 0) document.getElementById('pf-sell').value = sell.toFixed(2);
+  });
+})();
+</script>
+<?php require __DIR__ . '/includes/footer.php'; ?>
