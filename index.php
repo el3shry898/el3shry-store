@@ -33,7 +33,9 @@ require __DIR__ . '/includes/header.php';
   </div>
   <?php endif; ?>
   <?php if ($pages > 1): ?>
-  <nav class="pager" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:18px 0 4px">
+  <div class="pager-wrap">
+  <p class="muted small" style="text-align:center;margin:16px 0 0"><?= esc(L('صفحة', 'Page')) ?> <?= (int)$page ?> / <?= (int)$pages ?> · <?= (int)$total ?> <?= esc(t('product_count')) ?></p>
+  <nav class="pager" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:8px 0 4px">
     <?php if ($page > 1): ?><a class="btn sm" href="index.php?page=<?= (int)($page - 1) ?>"><?= esc(L('السابق', 'Previous')) ?></a><?php endif; ?>
     <?php
       $from = max(1, $page - 2); $to = min($pages, $page + 2);
@@ -43,6 +45,7 @@ require __DIR__ . '/includes/header.php';
     ?>
     <?php if ($page < $pages): ?><a class="btn sm" href="index.php?page=<?= (int)($page + 1) ?>"><?= esc(L('التالي', 'Next')) ?></a><?php endif; ?>
   </nav>
+  </div>
   <?php endif; ?>
 </section>
 
