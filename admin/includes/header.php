@@ -10,6 +10,12 @@ $failedLogins = (int)db()->query("SELECT COUNT(*) c FROM login_tries WHERE ok=0 
 $pendingReviews = (int)db()->query("SELECT COUNT(*) c FROM product_reviews WHERE status='pending'")->fetch()['c'];
 $pendingDrafts = 0;
 try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts WHERE status='draft'")->fetch()['c']; } catch (Throwable $e) {}
+$canSee = function (string $sec): bool { return admin_perm($sec) !== null; };
+// مبيعات المحل: أول تاب مسموح ليه
+$shopFirst = '';
+foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'exp'] as $fk => $fs) {
+  if ($canSee($fs)) { $shopFirst = $fk; break; }
+}
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -62,21 +68,49 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
   <aside class="admin-side">
     <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-wrap"><span class="owner-name">مهندس محمد العشري</span><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
+    <?php if ($canSee('orders')): ?>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
+    <?php endif; ?>
+    <?php if ($canSee('products')): ?>
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
+    <?php endif; ?>
+    <?php if ($canSee('orders')): ?>
     <a class="<?= $active === 'returns' ? 'active' : '' ?>" href="returns.php">طلبات الاستبدال<?= $newRets ? ' (' . $newRets . ')' : '' ?></a>
+    <?php endif; ?>
+    <?php if ($canSee('store_sales')): ?>
     <a class="<?= $active === 'sales-store' ? 'active' : '' ?>" href="sales.php?ch=store">مبيعات المتجر</a>
-    <a class="<?= $active === 'sales-shop' ? 'active' : '' ?>" href="sales.php?ch=shop">مبيعات المحل</a>
+    <?php endif; ?>
+    <?php if ($shopFirst !== ''): ?>
+    <a class="<?= $active === 'sales-shop' ? 'active' : '' ?>" href="sales.php?ch=shop&amp;kind=<?= esc($shopFirst) ?>">مبيعات المحل</a>
+    <?php endif; ?>
+    <?php if ($canSee('products')): ?>
     <a class="<?= $active === 'mixes' ? 'active' : '' ?>" href="mixes.php">برفانات تركيب</a>
+    <?php endif; ?>
+    <?php if ($canSee('shop_sales')): ?>
     <a class="<?= $active === 'acc-prices' ? 'active' : '' ?>" href="acc-prices.php">تسعير الإكسسوارات</a>
+    <?php endif; ?>
+    <?php if ($canSee('products')): ?>
     <a class="<?= $active === 'products' ? 'active' : '' ?>" href="products.php">المنتجات</a>
+    <?php endif; ?>
+    <?php if ($canSee('drafts')): ?>
     <a class="<?= $active === 'drafts' ? 'active' : '' ?>" href="drafts.php">مسودات المنتجات<?= $pendingDrafts ? ' (' . $pendingDrafts . ')' : '' ?></a>
+    <?php endif; ?>
+    <?php if ($canSee('cats')): ?>
     <a class="<?= $active === 'cats' ? 'active' : '' ?>" href="categories.php">الأقسام</a>
+    <?php endif; ?>
+    <?php if ($canSee('shipfees')): ?>
     <a class="<?= $active === 'shipping' ? 'active' : '' ?>" href="shipping.php">الشحن</a>
+    <?php endif; ?>
+    <?php if ($canSee('settings')): ?>
     <a class="<?= $active === 'settings' ? 'active' : '' ?>" href="settings.php">الإعدادات</a>
+    <?php endif; ?>
+    <?php if ($canSee('settings')): ?>
     <a class="<?= $active === 'backup' ? 'active' : '' ?>" href="backup.php">نسخة احتياطية</a>
+    <?php endif; ?>
     <a href="../index.php" target="_blank" rel="noopener">فتح المتجر</a>
+    <?php if ($canSee('settings')): ?>
     <a class="<?= $active === 'logins' ? 'active' : '' ?>" href="logins.php">محاولات الدخول<?php if ($failedLogins > 0): ?> <span style="background:#c02626;color:#fff;border-radius:999px;padding:1px 7px;font-size:.75rem"><?= $failedLogins ?></span><?php endif; ?></a>
+    <?php endif; ?>
     <a class="<?= $active === 'password' ? 'active' : '' ?>" href="password.php">تغيير كلمة السر</a>
     <?php if (!empty(admin_user()['is_owner'])): ?>
     <a class="<?= $active === 'admins' ? 'active' : '' ?>" href="admins.php">المدراء</a>

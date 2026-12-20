@@ -24,6 +24,7 @@ function db(): PDO {
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN username VARCHAR(60) NULL UNIQUE"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN phone VARCHAR(30) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN role VARCHAR(10) NOT NULL DEFAULT 'editor'"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE admins ADD COLUMN perms TEXT NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_owner TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN last_login DATETIME NULL"); } catch (Throwable $e) {}

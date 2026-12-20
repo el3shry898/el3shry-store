@@ -5,7 +5,7 @@ start_session();
 
 function admin_user(): ?array { return $_SESSION['admin'] ?? null; }
 
-// بنقرا بيانات المدير من الداتابيز كل مرة، عشان الإيقاف أو الحذف أو تغيير الصلاحية ياخد مفعوله على طول
+// بنقرا بيانات المدير من الداتابيز كل مرة، عشان الإيقاف أو الحذف أو تغيير الصلاحيات ياخد مفعوله على طول
 function admin_row(): ?array {
   $s = admin_user();
   if (!$s || empty($s['id'])) return null;
@@ -17,10 +17,66 @@ function admin_row(): ?array {
   return $r ?: null;
 }
 
-function admin_can_edit(): bool {
+// أقسام لوحة التحكم اللي صاحب المتجر بيحدد عليها صلاحيات كل مدير
+function admin_sections(): array {
+  return [
+    'orders'      => 'الطلبات',
+    'store_sales' => 'مبيعات المتجر',
+    'shop_sales'  => 'مبيعات المحل',
+    'ship'        => 'الشحن',
+    'cash'        => 'الكاش',
+    'exp'         => 'المصروفات',
+    'products'    => 'المنتجات',
+    'drafts'      => 'مسودات المنتجات',
+    'cats'        => 'الأقسام',
+    'shipfees'    => 'الشحن (أسعار المحافظات)',
+    'settings'    => 'الإعدادات',
+  ];
+}
+
+// القسم اللي الصفحة الحالية بتتبعه — بيقرا الصفحة والباراميترز (kind/ch) من GET أو POST
+function admin_section(): ?string {
+  $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+  $ch = (string)($_REQUEST['ch'] ?? '');
+  $kind = (string)($_REQUEST['kind'] ?? '');
+  switch ($script) {
+    case 'index.php': case 'password.php': case 'logout.php': return null;
+    case 'sales.php':
+      if ($ch === 'store') return 'store_sales';
+      if ($kind === 'ship') return 'ship';
+      if ($kind === 'cash') return 'cash';
+      if ($kind === 'exp') return 'exp';
+      return 'shop_sales';
+    case 'orders.php': case 'order-receipt.php': case 'orders-export.php': case 'returns.php': case 'return-photo.php': return 'orders';
+    case 'products.php': case 'draft-photo.php': case 'reviews.php': case 'mixes.php': return 'products';
+    case 'drafts.php': return 'drafts';
+    case 'categories.php': return 'cats';
+    case 'acc-prices.php': return 'shop_sales';
+    case 'shipping.php': return 'shipfees';
+    case 'settings.php': case 'backup.php': case 'backup-file.php': case 'logins.php': return 'settings';
+    case 'admins.php': return 'admins';
+    default: return 'settings';
+  }
+}
+
+// صلاحية المدير على قسم: edit / view / null (مفيش)
+function admin_perm(string $section): ?string {
+  $a = admin_user();
+  if (!$a) return null;
+  if (!empty($a['is_owner'])) return 'edit';
+  $perms = json_decode((string)($a['perms'] ?? ''), true);
+  if (!is_array($perms)) return null;
+  $p = $perms[$section] ?? null;
+  return in_array($p, ['view', 'edit'], true) ? (string)$p : null;
+}
+
+function admin_can_edit_here(): bool {
   $a = admin_user();
   if (!$a) return false;
-  return !empty($a['is_owner']) || ((string)($a['role'] ?? 'editor') === 'editor');
+  if (!empty($a['is_owner'])) return true;
+  $sec = admin_section();
+  if ($sec === null) return true;
+  return admin_perm($sec) === 'edit';
 }
 
 function admin_forbidden(string $title, string $text): void {
@@ -51,12 +107,19 @@ function require_admin(): array {
     'email' => (string)$row['email'],
     'username' => (string)($row['username'] ?? ''),
     'is_owner' => (int)($row['is_owner'] ?? 0),
-    'role' => (string)($row['role'] ?? 'editor'),
+    'perms' => (string)($row['perms'] ?? ''),
   ];
-  // حساب «مشاهدة بس»: أي حفظ أو تعديل بيترفض من السيرفر نفسه
-  $selfScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
-  if ($_SERVER['REQUEST_METHOD'] === 'POST' && !admin_can_edit() && $selfScript !== 'password.php') {
-    admin_forbidden('مش مسموح', 'حسابك للمشاهدة بس، ومينفعش تحفظ أو تعدّل. كلّم صاحب المتجر لو محتاج صلاحية تعديل.');
+  // الصلاحيات بتتنفذ هنا من السيرفر: صفحة مش متاحة = رفض، وحفظ في قسم «مشاهدة بس» = رفض
+  $sec = admin_section();
+  if ($sec !== null && $sec !== 'admins') {
+    $p = admin_perm($sec);
+    $selfScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ($p === null) {
+      admin_forbidden('القسم ده مش متاح لحسابك', 'صاحب المتجر مدّكش صلاحية على القسم ده. لو محتاجه كلّمه.');
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $p === 'view' && $selfScript !== 'password.php') {
+      admin_forbidden('مش مسموح', 'صلاحيتك على القسم ده «مشاهدة بس»، فمينفعش تحفظ أو تعدّل أو تحذف.');
+    }
   }
   return $_SESSION['admin'];
 }
