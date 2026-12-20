@@ -27,7 +27,7 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
-<link rel="stylesheet" href="../css/style.css?v=20261221m1">
+<link rel="stylesheet" href="../css/style.css?v=20261221m2">
 <script src="../js/app.js?v=20261220a" defer></script>
 <style>
 .admin-side{width:300px}
