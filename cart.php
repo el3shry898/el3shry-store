@@ -63,12 +63,12 @@ $grandNow = $cart['total'] + $shipNow;
   <?php if ($govKey !== ''): ?>
     <p class="ship-note free" style="margin:0 0 14px">الشحن لمحافظة <?= esc(gov_name($govKey)) ?>: <b><?= $freeShip ? 'مجاني' : money($shipFee) ?></b></p>
   <?php endif; ?>
-  <table class="table">
+  <table class="table cards">
     <thead><tr><th><?= esc(L('المنتج','Product')) ?></th><th><?= esc(t('price')) ?></th><th><?= esc(L('الكمية','Qty')) ?></th><th><?= esc(t('total')) ?></th><th></th></tr></thead>
     <tbody>
     <?php foreach ($cart['items'] as $it): ?>
       <tr>
-        <td>
+        <td data-label="<?= esc(L('المنتج','Product')) ?>" class="cell-name">
           <?php if (!empty($it['custom'])): ?>
             <b><?= esc($it['name_ar']) ?></b>
             <?php $mm = is_array($it['meta'] ?? null) ? $it['meta'] : []; $bits = []; if (!empty($mm['mix'])) $bits[] = 'نوع برفانك المفضل: ' . $mm['mix']; if (!empty($mm['size'])) $bits[] = 'الحجم: ' . $mm['size']; ?>
@@ -77,8 +77,8 @@ $grandNow = $cart['total'] + $shipNow;
             <a class="ulink" href="product.php?id=<?= (int)$it['id'] ?>"><?= esc($it['name_ar']) ?></a>
           <?php endif; ?>
         </td>
-        <td><?= (!empty($it['meta']['pending']) ? '<span class="muted">مستني تسعير</span>' : money($it['price'])) ?></td>
-        <td>
+        <td data-label="<?= esc(t('price')) ?>"><?= (!empty($it['meta']['pending']) ? '<span class="muted">مستني تسعير</span>' : money($it['price'])) ?></td>
+        <td data-label="<?= esc(L('الكمية','Qty')) ?>" class="cell-qty">
           <form method="post" class="inline">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="qty">
@@ -87,8 +87,8 @@ $grandNow = $cart['total'] + $shipNow;
             <button class="btn sm">تحديث</button>
           </form>
         </td>
-        <td><b><?= (!empty($it['meta']['pending']) ? '<span class="muted">—</span>' : money($it['line'])) ?></b></td>
-        <td>
+        <td data-label="<?= esc(t('total')) ?>"><b><?= (!empty($it['meta']['pending']) ? '<span class="muted">—</span>' : money($it['line'])) ?></b></td>
+        <td class="cell-actions">
           <form method="post">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
             <input type="hidden" name="action" value="remove">
