@@ -228,10 +228,10 @@ function order_events(int $oid, bool $visibleOnly = false): array {
 }
 // ترتيب الحالات: العميل مايشوفش الطلب بيرجع لورا
 function status_rank(string $k): int { $r = ['new' => 0, 'processing' => 1, 'shipped' => 2, 'delivered' => 3]; return $r[$k] ?? -1; }
-function order_log(int $oid, string $status): void {
+function order_log(int $oid, string $status, string $reason = ''): void {
   $ev = order_events($oid, true);
   if ($ev && end($ev)['status'] === $status) return;
-  db()->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, $status]);
+  db()->prepare('INSERT INTO order_events (order_id,status,reason) VALUES (?,?,?)')->execute([$oid, $status, ($reason !== '' ? $reason : null)]);
 }
 // إخفاء أحداث صفحة العميل اللي بعد الحالة الجديدة (لو رجعنا لورا) من غير ما نمسح سجل الأدمن
 function order_events_reconcile(int $oid, string $status): bool {
@@ -255,19 +255,35 @@ function order_events_reconcile(int $oid, string $status): bool {
   }
   return false;
 }
-function order_set_status(int $oid, string $status): void {
+function order_set_status(int $oid, string $status, string $reason = ''): void {
   if (!isset(ORDER_STATUSES[$status])) return;
   $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $o = $st->fetch();
   if (!$o) return;
+  $reason = trim(preg_replace('/\s+/u', ' ', (string)$reason));
+  if (function_exists('mb_strlen') && mb_strlen($reason) > 200) $reason = mb_substr($reason, 0, 200);
   $sets = ['status=?']; $args = [$status];
   if ($status === 'shipped' && empty($o['shipped_at'])) $sets[] = 'shipped_at=NOW()';
   if ($status === 'delivered') {
     if (empty($o['shipped_at'])) $sets[] = 'shipped_at=NOW()';
     if (empty($o['delivered_at'])) $sets[] = 'delivered_at=NOW()';
   }
+  // سبب الإلغاء بيتسجل مع الطلب — لو مفيش سبب مكتوب بنكتب ده صريح بدل ما نسيبها فاضية
+  if ($status === 'cancelled') {
+    if ($reason === '') $reason = 'مفيش سبب مكتوب';
+    $sets[] = 'cancel_reason=?'; $args[] = $reason;
+  } else {
+    $sets[] = 'cancel_reason=NULL';
+  }
   $args[] = $oid;
   db()->prepare('UPDATE orders SET ' . implode(',', $sets) . ' WHERE id=?')->execute($args);
-  if (!order_events_reconcile($oid, $status)) order_log($oid, $status);
+  if (!order_events_reconcile($oid, $status)) {
+    order_log($oid, $status, $reason);
+  } elseif ($reason !== '') {
+    $ev = db()->prepare('SELECT id FROM order_events WHERE order_id=? AND status=? ORDER BY id DESC LIMIT 1');
+    $ev->execute([$oid, $status]);
+    $eid = (int)($ev->fetch()['id'] ?? 0);
+    if ($eid) db()->prepare('UPDATE order_events SET reason=? WHERE id=?')->execute([$reason, $eid]);
+  }
 }
 // سطر مستني تسعير (خلطة كتبها العميل بنفسه): بعد ما الأدمن يحدد السعر بنعيد حساب إجمالي الطلب
 function order_has_pending(int $oid): bool {

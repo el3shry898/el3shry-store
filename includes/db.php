@@ -16,6 +16,9 @@ function db(): PDO {
   if (!$pdo->query("SHOW TABLES LIKE 'products'")->fetch()) install($pdo);
   // ترقية تلقائية: صور إضافية للمنتج + كود المنتج
   try { $pdo->exec("ALTER TABLE order_events ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
+  // سبب إلغاء الطلب: على الطلب نفسه وفي سجل المتابعة
+  try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE order_events ADD COLUMN reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_categories (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, category_id INT NOT NULL,
     UNIQUE KEY uniq_pc (product_id, category_id), INDEX (category_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
