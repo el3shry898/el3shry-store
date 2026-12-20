@@ -35,6 +35,6 @@
     <div class="f-btm">© <?= date('Y') ?> <?= esc(setting('store_name', 'El3shry Store')) ?> — <?= esc(L('كل الحقوق محفوظة', 'All rights reserved')) ?></div>
   </div>
 </footer>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=20261220a"></script>
 </body>
 </html>

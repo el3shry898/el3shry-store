@@ -22,7 +22,7 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 <link rel="icon" type="image/png" href="../img/icon.png">
 <link rel="apple-touch-icon" href="../img/icon.png">
 <link rel="stylesheet" href="../css/style.css?v=20261219z5">
-<script src="../js/app.js" defer></script>
+<script src="../js/app.js?v=20261220a" defer></script>
 <style>
 .admin-side{width:300px}
 .admin-side .brand{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;width:100%}

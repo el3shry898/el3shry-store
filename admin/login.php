@@ -46,6 +46,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </form>
   <p class="muted small"><a class="ulink" href="../index.php">← رجوع للمتجر</a></p>
 </div>
-<script src="../js/app.js" defer></script>
+<script src="../js/app.js?v=20261220a" defer></script>
 </body>
 </html>
