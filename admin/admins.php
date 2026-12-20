@@ -7,14 +7,19 @@ $SECTIONS = admin_sections();
 $unameOk = function (string $u): bool { return (bool)preg_match('/^[A-Za-z0-9._-]{3,60}$/', $u); };
 
 // بنقرا الصلاحيات من الفورم: كل قسم بيبقى none / view / edit
-$readPerms = function (array $in) use ($SECTIONS): array {
+$readPerms = function (array $in, bool $all) use ($SECTIONS): array {
   $out = [];
+  if ($all) {
+    foreach ($SECTIONS as $k => $lbl) $out[$k] = 'edit';
+    return $out;
+  }
   foreach ($SECTIONS as $k => $lbl) {
     $v = (string)($in[$k] ?? 'none');
     if ($v === 'view' || $v === 'edit') $out[$k] = $v;
   }
   return $out;
 };
+$allFlag = ((string)($_POST['perm_all'] ?? '') === '1');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
@@ -34,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = mb_strtolower(trim((string)($_POST['email'] ?? '')));
     $p1 = (string)($_POST['password'] ?? '');
     $p2 = (string)($_POST['password2'] ?? '');
-    $perms = $readPerms((array)($_POST['perm'] ?? []));
+    $perms = $readPerms((array)($_POST['perm'] ?? []), $allFlag);
     if (!$unameOk($uname)) $errs[] = 'اسم المستخدم لازم 3 حروف على الأقل، وحروف إنجليزي أو أرقام أو . _ -';
     if (mb_strlen($p1) < 8) $errs[] = 'كلمة السر لازم تكون 8 حروف على الأقل.';
     if ($p1 !== $p2) $errs[] = 'كلمتين السر مش زي بعض.';
@@ -57,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$target) $errs[] = 'المدير مش موجود.';
     elseif ((int)($target['is_owner'] ?? 0) === 1) $errs[] = 'صاحب المتجر صلاحيته على كل الأقسام دايمًا.';
     else {
-      $perms = $readPerms((array)($_POST['perm'] ?? []));
+      $perms = $readPerms((array)($_POST['perm'] ?? []), $allFlag);
       db()->prepare('UPDATE admins SET perms=? WHERE id=?')->execute([json_encode($perms, JSON_UNESCAPED_UNICODE), (int)$target['id']]);
       header('Location: admins.php?perms=1'); exit;
     }
@@ -100,6 +105,24 @@ $rows = db()->query('SELECT * FROM admins ORDER BY is_owner DESC, id ASC')->fetc
 
 // جدول الصلاحيات: قسم + اختيار (مفيش / مشاهدة بس / تعديل كامل)
 $permTable = function (array $cur): void {
+  static $scriptDone = false;
+  $total = count(admin_sections());
+  $allOn = $total > 0 && count($cur) === $total && !in_array('view', $cur, true);
+  echo '<label class="adm-all" style="display:flex;gap:8px;align-items:center;font-weight:700;margin:0 0 6px;background:#fff5dc;border:1px solid #f0dca8;border-radius:10px;padding:8px 10px">'
+    . '<input type="checkbox" name="perm_all" value="1"' . ($allOn ? ' checked' : '') . ' onchange="admAllToggle(this)" style="width:18px;height:18px">'
+    . '<span>كل الصلاحيات (تعديل كامل على كل حاجة)</span></label>';
+  if ($cur && !$allOn) {
+    echo '<p class="muted small" style="margin:0 0 8px">مفعّل على <b>' . count($cur) . '</b> من <b>' . $total . '</b> قسم — باقي الأقسام مش متاحة.</p>';
+  } elseif (!$cur) {
+    echo '<p class="muted small" style="margin:0 0 8px">مفيش أي قسم متاح لحد ما تختار.</p>';
+  }
+  if (!$scriptDone) {
+    $scriptDone = true;
+    echo '<script>function admAllToggle(cb){var f=cb.closest(\'form\');if(!f)return;'
+      . 'f.querySelectorAll(\'select[name^="perm["]\').forEach(function(s){'
+      . 'if(cb.checked){s.dataset.prev=s.value;s.value="edit";s.disabled=true;s.style.opacity=".6";}'
+      . 'else{s.disabled=false;s.style.opacity="";if(s.dataset.prev){s.value=s.dataset.prev;}}});}</script>';
+  }
   foreach (admin_sections() as $k => $lbl) {
     $v = (string)($cur[$k] ?? 'none');
     echo '<tr><td data-label="القسم"><b>' . esc($lbl) . '</b></td><td data-label="الصلاحية">';
