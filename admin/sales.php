@@ -174,12 +174,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
   // الشحن: تسجيل عملية / تسديد جزء أو كل المبلغ / حذف
-  if ($isShop && in_array($action, ['rc_add', 'rc_pay', 'rc_del'], true)) {
+  if ($isShop && in_array($action, ['rc_add', 'rc_pay', 'rc_payname', 'rc_del'], true)) {
     $shipSt = in_array((string)($_POST['st'] ?? ''), ['add','due','all'], true) ? (string)$_POST['st'] : 'add';
     $shipBack = $self . '?ch=shop&kind=ship&m=' . $month . '&st=' . $shipSt;
     if ($action === 'rc_del') {
       db()->prepare('DELETE FROM shop_recharges WHERE id=?')->execute([(int)($_POST['id'] ?? 0)]);
       header('Location: ' . $shipBack . '&rcdel=1'); exit;
+    }
+    if ($action === 'rc_payname') {
+      // سداد على مستوى الاسم: المبلغ اللي بيكتبه بيتخصم من إجمالي اللي عليه، الأقدم الأول
+      $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? [])))));
+      $pay = round((float)($_POST['pay_amount'] ?? 0), 2);
+      if ($ids && $pay > 0) {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $stR = db()->prepare("SELECT * FROM shop_recharges WHERE id IN ($in) ORDER BY on_date, id");
+        $stR->execute($ids); $rcRowsPay = $stR->fetchAll();
+        $remAll = 0.0;
+        foreach ($rcRowsPay as $r) $remAll += max(0.0, round((float)$r['amount'] - (float)$r['paid'], 2));
+        $remAll = round($remAll, 2);
+        if ($pay > $remAll + 0.004) {
+          header('Location: ' . $shipBack . '&rcerr=big&rcrem=' . urlencode(number_format($remAll, 2, '.', ''))); exit;
+        }
+        $left = $pay;
+        $upd = db()->prepare('UPDATE shop_recharges SET paid=? WHERE id=?');
+        foreach ($rcRowsPay as $r) {
+          if ($left <= 0.004) break;
+          $room = round((float)$r['amount'] - (float)$r['paid'], 2);
+          if ($room <= 0.004) continue;
+          $take = min($room, $left);
+          $upd->execute([round((float)$r['paid'] + $take, 2), (int)$r['id']]);
+          $left = round($left - $take, 2);
+        }
+      }
+      header('Location: ' . $shipBack . '&rcpaid=1'); exit;
     }
     if ($action === 'rc_pay') {
       $rid = (int)($_POST['id'] ?? 0);
@@ -637,6 +664,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php if (!empty($_GET['rcsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل عملية الشحن.</div><?php endif; ?>
 <?php if (!empty($_GET['rcpaid'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم تسجيل التسديد.</div><?php endif; ?>
 <?php if (!empty($_GET['rcdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف العملية.</div><?php endif; ?>
+<?php if (($_GET['rcerr'] ?? '') === 'big'): ?><div class="alert" style="background:#fdecec;border-color:#f3c9c9;color:#a11d1d">المبلغ أكبر من اللي عليه. الباقي عليه <?= esc((string)($_GET['rcrem'] ?? '0.00')) ?> ج.م — عدّل المبلغ وجرب تاني.</div><?php endif; ?>
 
 
 <?php $st = in_array((string)($_GET['st'] ?? ''), ['add','due','all'], true) ? (string)$_GET['st'] : 'add'; ?>
@@ -662,7 +690,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php $rcStatsPanel = ob_get_clean(); ?>
 <?php ob_start(); ?><div class="panel">
   <h2>اللي عند الناس — <?= money($rcDueTotal) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر، مجموعة على اسم العميل — لو عليه أكتر من عملية، بتظهرلك مديونية واحدة بإجمالي اللي عليه. اكتب المبلغ اللي جالك واضغط «تسدد» — لو دفع جزء بس، الباقي بيفضل عليه.</p>
+  <p class="muted small" style="margin:-6px 0 12px">كل اللي لسه متسددش، من أي شهر، مجموعة على اسم العميل — لو عليه أكتر من عملية، بتظهرلك مديونية واحدة بإجمالي اللي عليه. انت اللي بتكتب المبلغ المدفوع: كامل أو جزء، بيتخصم من الإجمالي والباقي بيفضل مديونية، وأول ما يبقى صفر الاسم بيطلع من القايمة.</p>
   <?php if (!$rcDebtGroups): ?>
     <p class="muted">مفيش حد عليه فلوس. كله متسدد.</p>
   <?php else: ?>
@@ -680,30 +708,21 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
         <td data-label="دفع"><?= money($g['paid']) ?></td>
         <td data-label="الباقي"><b style="color:#c02626"><?= money($g['rem']) ?></b></td>
         <td data-label="تسدد">
-          <?php if ($nOps === 1): $r = $g['ops'][0]; $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
-            <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-              <input type="hidden" name="csrf" value="<?= csrf() ?>">
-              <input type="hidden" name="action" value="rc_pay">
-              <input type="hidden" name="st" value="<?= esc($st) ?>">
-              <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-              <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
-              <button class="btn sm primary">تسدد</button>
-            </form>
-          <?php else: ?>
-            <details>
-              <summary class="muted small" style="cursor:pointer">تفاصيل <?= $nOps ?> عمليات وتسدد</summary>
-              <div style="margin-top:8px;display:grid;gap:8px">
+          <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="rc_payname">
+            <input type="hidden" name="st" value="<?= esc($st) ?>">
+            <?php foreach ($g['ops'] as $op): ?><input type="hidden" name="ids[]" value="<?= (int)$op['id'] ?>"><?php endforeach; ?>
+            <input type="number" step="0.01" min="0" max="<?= esc($g['rem']) ?>" name="pay_amount" value="<?= esc($g['rem']) ?>" style="width:120px" aria-label="المبلغ المدفوع">
+            <button class="btn sm primary">تسدد</button>
+          </form>
+          <?php if ($nOps > 1): ?>
+            <details style="margin-top:8px">
+              <summary class="muted small" style="cursor:pointer">تفاصيل <?= $nOps ?> عمليات</summary>
+              <div style="margin-top:8px;display:grid;gap:6px">
                 <?php foreach ($g['ops'] as $r): $rem = round((float)$r['amount'] - (float)$r['paid'], 2); ?>
-                  <div style="border:1px solid #eee;border-radius:8px;padding:8px">
-                    <div class="muted small" style="margin-bottom:6px"><?= esc(date('d/m/Y', strtotime($r['on_date']))) ?> · <?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?> · <?= money($r['amount']) ?> · باقي <b style="color:#c02626"><?= money($rem) ?></b></div>
-                    <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                      <input type="hidden" name="csrf" value="<?= csrf() ?>">
-                      <input type="hidden" name="action" value="rc_pay">
-                      <input type="hidden" name="st" value="<?= esc($st) ?>">
-                      <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-                      <input type="number" step="0.01" min="0" max="<?= esc($rem) ?>" name="pay_amount" value="<?= esc($rem) ?>" style="width:110px" aria-label="المبلغ المسدد">
-                      <button class="btn sm primary">تسدد</button>
-                    </form>
+                  <div style="border:1px solid #eee;border-radius:8px;padding:6px 8px" class="muted small">
+                    <?= esc(date('d/m/Y', strtotime($r['on_date']))) ?> · <?= esc($RC_TYPES[$r['rtype']] ?? $r['rtype']) ?> · إجمالي <?= money($r['amount']) ?> · مدفوع <?= money($r['paid']) ?> · باقي <b style="color:#c02626"><?= money($rem) ?></b>
                   </div>
                 <?php endforeach; ?>
               </div>
