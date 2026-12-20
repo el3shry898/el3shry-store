@@ -152,10 +152,6 @@ if ($order):
   } else {
     $waLines[] = 'الدفع: فودافون كاش — تحويل كامل المبلغ ' . money($order['total']) . ' على ' . setting('vodafone') . ' قبل الشحن';
   }
-  if ($order['pay_method'] === 'cod' && (float)$order['deposit'] > 0) {
-    $waLines[] = 'مقدم الشحن (فودافون كاش): ' . money($order['deposit']);
-    $waLines[] = 'الباقي عند الاستلام: ' . money($order['due']);
-  }
   $waLines[] = 'متابعة الطلب: ' . track_link($order);
   $wa = implode("\n", $waLines);
   $notify = order_notify_msg($order);
