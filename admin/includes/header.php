@@ -30,6 +30,8 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 .admin-side .brand .brand-name{display:block;width:100%;text-align:center;font-size:1.35rem;font-weight:700;letter-spacing:2px;
   line-height:1;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .admin-side .brand .brand-name span{display:inline}
+.admin-side .brand .brand-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%}
+.admin-side .brand .owner-name{display:block;font-size:.82rem;font-weight:600;line-height:1;letter-spacing:.4px;color:#e9c96b;opacity:.92;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .admin-side .brand .brand-name .bn-g{color:#e9c96b}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
   .admin-side .brand .brand-name .bn-g{background:linear-gradient(180deg,#f8e8b0 0%,#e3c05a 45%,#b8871f 100%);
@@ -45,18 +47,20 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
   .admin-side .brand img.logo{width:72px;height:43px}
   .admin-side .brand::after{width:72px}
   .admin-side .brand .brand-name{font-size:1.5rem;letter-spacing:2px}
+  .admin-side .brand .owner-name{font-size:.78rem}
 }
 @media (max-width:360px){
   .admin-side .brand img.logo{width:64px;height:38px}
   .admin-side .brand::after{width:64px}
   .admin-side .brand .brand-name{font-size:1.2rem;letter-spacing:1px}
+  .admin-side .brand .owner-name{font-size:.72rem;letter-spacing:0}
 }
 </style>
 </head>
 <body>
 <div class="admin-shell">
   <aside class="admin-side">
-    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></div>
+    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-wrap"><span class="owner-name">مهندس محمد العشري</span><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
