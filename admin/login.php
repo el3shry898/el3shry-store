@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 <div class="login-box">
   <img class="login-mark" src="../img/lockup-black.png" alt="El3shry Store">
-  <h1>لوحة تحكم المتجر</h1>
+  <h1 style="font-size:26px;line-height:1.45">لوحة تحكم متجر المهندس محمد العشري</h1>
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
