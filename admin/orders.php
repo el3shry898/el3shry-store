@@ -19,7 +19,7 @@ function order_photo(array $f, array &$errors): ?string {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'status') {
   csrf_check();
   $id = (int)($_POST['id'] ?? 0);
-  if ($id) order_set_status($id, (string)($_POST['status'] ?? ''), (string)($_POST['reason'] ?? ''));
+  if ($id) order_set_status($id, (string)($_POST['status'] ?? ''), (string)($_POST['reason'] ?? ''), (string)($_POST['note'] ?? ''));
   header('Location: orders.php' . ($id ? '?id=' . $id : '')); exit;
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'price') {
@@ -176,8 +176,9 @@ if ($order):
   <?php if (!empty($_GET['perr'])): ?><div class="alert">الصورة مش اترفعت. اختار صورة jpg أو png أو webp أقل من 6 ميجا.</div><?php endif; ?>
   <div class="panel">
     <h2>طلب <?= esc($order['code']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span><?php if ($pendingPrice): ?> <span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($order['refused'])): ?> <span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></h2>
-    <?php if ($cur === 'cancelled' && !empty($order['cancel_reason'])): ?>
-      <div class="note-box" style="background:#fdf3f3;border-color:#f0d5d5;margin:0 0 12px"><b>سبب الإلغاء:</b> <?= esc($order['cancel_reason']) ?></div>
+    <?php $crText = cancel_reason_text($order); ?>
+    <?php if ($cur === 'cancelled' && $crText !== ''): ?>
+      <div class="note-box" style="background:#fdf3f3;border-color:#f0d5d5;margin:0 0 12px"><b>سبب الإلغاء:</b> <?= esc($crText) ?></div>
     <?php endif; ?>
     <table class="table">
       <tr><th>العميل</th><td><?= esc($order['name']) ?></td></tr>
@@ -291,13 +292,19 @@ if ($order):
       <button class="btn primary">تحديث الحالة</button>
       <div id="cancel-reason" style="display:<?= $cur === 'cancelled' ? 'block' : 'none' ?>;flex:1 1 100%;margin-top:10px">
         <label style="display:block;font-weight:700">سبب الإلغاء <span class="muted small">(بيتسجل مع الطلب وبيظهر للعميل في صفحة التتبع)</span>
-          <input type="text" name="reason" id="cancel-reason-input" maxlength="200" placeholder="اكتب سبب إلغاء الطلب" value="<?= esc((string)($order['cancel_reason'] ?? '')) ?>" style="width:100%;margin-top:6px">
+          <select name="reason" id="cancel-reason-input" style="width:100%;margin-top:6px">
+            <?php $curReason = (string)($order['cancel_reason'] ?? ''); ?>
+            <?php foreach (CANCEL_REASONS as $cr): ?>
+              <option value="<?= esc($cr) ?>" <?= $curReason === $cr ? 'selected' : '' ?>><?= esc($cr) ?></option>
+            <?php endforeach; ?>
+            <?php if ($curReason !== '' && !in_array($curReason, CANCEL_REASONS, true)): ?>
+              <option value="<?= esc($curReason) ?>" selected><?= esc($curReason) ?></option>
+            <?php endif; ?>
+          </select>
         </label>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-          <?php foreach (['العميل طلب الإلغاء', 'مفيش رد من العميل', 'المنتج خلص', 'العميل رفض السعر', 'العنوان غلط'] as $qr): ?>
-            <button type="button" class="btn sm" onclick="document.getElementById('cancel-reason-input').value=this.textContent"><?= esc($qr) ?></button>
-          <?php endforeach; ?>
-        </div>
+        <label style="display:block;font-weight:700;margin-top:10px">ملاحظة (اختياري)
+          <input type="text" name="note" id="cancel-note-input" maxlength="200" placeholder="تفصيل زيادة لو محتاج" value="<?= esc((string)($order['cancel_note'] ?? '')) ?>" style="width:100%;margin-top:6px">
+        </label>
       </div>
     </form>
     <script>
@@ -305,7 +312,7 @@ if ($order):
     function orderStatusGuard(f){
       if(f.status.value!=='cancelled') return true;
       var r=document.getElementById('cancel-reason-input');
-      if(r && !r.value.trim()) return confirm('مكتبتش سبب الإلغاء — تحفظ من غير سبب؟');
+      if(r && !r.value) return confirm('مختارتش سبب الإلغاء — تحفظ من غير سبب؟');
       return true;
     }
     </script>
@@ -448,7 +455,7 @@ if ($order):
           <td data-label="الإجمالي"><?= money($o['total']) ?></td>
           <td data-label="الدفع"><?= $o['pay_method'] === 'vodafone' ? 'فودافون' : 'كاش' ?><?php if (!empty($o['receipt_img'])): ?> <span class="badge" style="background:#eef7f0;color:#1f7a45">إيصال ✓</span><?php endif; ?><?php if ($o['pay_method'] === 'cod' && (float)$o['deposit'] > 0): ?><br><span class="muted small">مقدم <?= money($o['deposit']) ?> · باقي <?= money($o['due']) ?></span><?php endif; ?></td>
           <td data-label="المستلم"><?php if ($o['status'] === 'new' || $o['status'] === 'cancelled'): ?><span class="muted">0.00</span><?php elseif ($o['status'] === 'delivered'): ?><b style="color:#1f7a45"><?= money((float)$o['total']) ?></b><?php elseif ((float)($o['deposit'] ?? 0) > 0): ?><b style="color:#1f7a45"><?= money((float)$o['deposit']) ?></b><?php else: ?><span class="muted" title="مفيش مقدم مسجل">0.00</span><?php endif; ?></td>
-          <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span><?php if ($o['status'] === 'cancelled' && !empty($o['cancel_reason'])): ?><br><span class="muted small">سبب الإلغاء: <?= esc($o['cancel_reason']) ?></span><?php endif; ?></td>
+          <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span><?php $ocr = cancel_reason_text($o); if ($o['status'] === 'cancelled' && $ocr !== ''): ?><br><span class="muted small">سبب الإلغاء: <?= esc($ocr) ?></span><?php endif; ?></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
           <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
             <?php $oDigits = preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>

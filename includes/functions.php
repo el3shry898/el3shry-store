@@ -255,12 +255,28 @@ function order_events_reconcile(int $oid, string $status): bool {
   }
   return false;
 }
-function order_set_status(int $oid, string $status, string $reason = ''): void {
+// أسباب الإلغاء الجاهزة — الأدمن بيختار واحد منهم ويقدر يكتب ملاحظة زيادة
+if (!defined('CANCEL_REASONS')) {
+  define('CANCEL_REASONS', ['خلص من المخزن', 'العميل مردش', 'العنوان غلط', 'السعر', 'طلب مكرر', 'سبب آخر']);
+}
+function cancel_reason_text(array $o): string {
+  $r = trim((string)($o['cancel_reason'] ?? ''));
+  $n = trim((string)($o['cancel_note'] ?? ''));
+  if ($r === '' && $n === '') return '';
+  if ($r === '') return $n;
+  return $n !== '' ? $r . ' — ' . $n : $r;
+}
+function order_set_status(int $oid, string $status, string $reason = '', string $note = ''): void {
   if (!isset(ORDER_STATUSES[$status])) return;
   $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $o = $st->fetch();
   if (!$o) return;
-  $reason = trim(preg_replace('/\s+/u', ' ', (string)$reason));
-  if (function_exists('mb_strlen') && mb_strlen($reason) > 200) $reason = mb_substr($reason, 0, 200);
+  $cl = function (string $v, int $max): string {
+    $v = trim(preg_replace('/\s+/u', ' ', $v));
+    if (function_exists('mb_strlen') && mb_strlen($v) > $max) $v = mb_substr($v, 0, $max);
+    return $v;
+  };
+  $reason = $cl((string)$reason, 100);
+  $note   = $cl((string)$note, 200);
   $sets = ['status=?']; $args = [$status];
   if ($status === 'shipped' && empty($o['shipped_at'])) $sets[] = 'shipped_at=NOW()';
   if ($status === 'delivered') {
@@ -269,20 +285,23 @@ function order_set_status(int $oid, string $status, string $reason = ''): void {
   }
   // سبب الإلغاء بيتسجل مع الطلب — لو مفيش سبب مكتوب بنكتب ده صريح بدل ما نسيبها فاضية
   if ($status === 'cancelled') {
-    if ($reason === '') $reason = 'مفيش سبب مكتوب';
+    if ($reason === '') $reason = $note !== '' ? 'سبب آخر' : 'مفيش سبب مكتوب';
     $sets[] = 'cancel_reason=?'; $args[] = $reason;
+    $sets[] = 'cancel_note=?';   $args[] = ($note !== '' ? $note : null);
   } else {
     $sets[] = 'cancel_reason=NULL';
+    $sets[] = 'cancel_note=NULL';
   }
   $args[] = $oid;
   db()->prepare('UPDATE orders SET ' . implode(',', $sets) . ' WHERE id=?')->execute($args);
+  $evText = ($reason !== '' && $status === 'cancelled') ? ($note !== '' ? $reason . ' — ' . $note : $reason) : '';
   if (!order_events_reconcile($oid, $status)) {
-    order_log($oid, $status, $reason);
-  } elseif ($reason !== '') {
+    order_log($oid, $status, $evText);
+  } elseif ($evText !== '') {
     $ev = db()->prepare('SELECT id FROM order_events WHERE order_id=? AND status=? ORDER BY id DESC LIMIT 1');
     $ev->execute([$oid, $status]);
     $eid = (int)($ev->fetch()['id'] ?? 0);
-    if ($eid) db()->prepare('UPDATE order_events SET reason=? WHERE id=?')->execute([$reason, $eid]);
+    if ($eid) db()->prepare('UPDATE order_events SET reason=? WHERE id=?')->execute([$evText, $eid]);
   }
 }
 // سطر مستني تسعير (خلطة كتبها العميل بنفسه): بعد ما الأدمن يحدد السعر بنعيد حساب إجمالي الطلب

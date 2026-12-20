@@ -249,7 +249,7 @@ require __DIR__ . '/includes/header.php';
     <div class="note-box" style="background:#f7f7f7">
       <b><?= esc(($wasRefused || !empty($_GET['refused'])) ? L('الطلب اتلغى — رفضت السعر','Order cancelled — you refused the price') : L('الطلب ملغي','Order cancelled')) ?></b>
       <p style="margin:6px 0 0"><?= esc(L('تم إلغاء الطلب', 'Order')) ?> <?= esc($order['code']) ?> <?= esc(L('ومش هيتشحن. لو حبيت تطلب تاني، المنتجات موجودة على الموقع.', 'is cancelled and will not ship. If you want it again, the products are still on the site.')) ?></p>
-      <?php if (!empty($order['cancel_reason'])): ?><p style="margin:6px 0 0"><b><?= esc(L('سبب الإلغاء', 'Cancellation reason')) ?>:</b> <?= esc($order['cancel_reason']) ?></p><?php endif; ?>
+      <?php $crText = cancel_reason_text($order); if ($crText !== ''): ?><p style="margin:6px 0 0"><b><?= esc(L('سبب الإلغاء', 'Cancellation reason')) ?>:</b> <?= esc($crText) ?></p><?php endif; ?>
       <p style="margin:8px 0 0"><a class="btn sm" href="index.php"><?= esc(t('continue')) ?></a></p>
     </div>
   <?php endif; ?>

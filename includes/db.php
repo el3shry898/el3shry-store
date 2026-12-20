@@ -18,6 +18,7 @@ function db(): PDO {
   try { $pdo->exec("ALTER TABLE order_events ADD COLUMN hidden TINYINT(1) NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
   // سبب إلغاء الطلب: على الطلب نفسه وفي سجل المتابعة
   try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_note VARCHAR(255) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE order_events ADD COLUMN reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
   $pdo->exec("CREATE TABLE IF NOT EXISTS product_categories (
     id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL, category_id INT NOT NULL,
