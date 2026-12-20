@@ -22,6 +22,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'statu
   if ($id) order_set_status($id, (string)($_POST['status'] ?? ''));
   header('Location: orders.php' . ($id ? '?id=' . $id : '')); exit;
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'price') {
+  csrf_check();
+  $oid = (int)($_POST['id'] ?? 0);
+  $itemId = (int)($_POST['item_id'] ?? 0);
+  $price = (float)($_POST['price'] ?? 0);
+  if ($oid && $itemId && $price > 0) {
+    db()->prepare('UPDATE order_items SET price=?, price_pending=0 WHERE id=? AND order_id=?')->execute([$price, $itemId, $oid]);
+    order_recalc($oid);
+    header('Location: orders.php?id=' . $oid . '&priced=1'); exit;
+  }
+  header('Location: orders.php?id=' . $oid . '&perr=1'); exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'photo') {
   csrf_check();
   $id = (int)($_POST['id'] ?? 0);
@@ -130,7 +142,7 @@ require __DIR__ . '/includes/header.php';
 
 if ($order):
   $waLines = ['طلب جديد رقم ' . $order['code']];
-  foreach ($items as $it) $waLines[] = '- ' . $it['name'] . (!empty($it['note']) ? ' (' . $it['note'] . ')' : '') . ' × ' . (int)$it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+  foreach ($items as $it) $waLines[] = '- ' . $it['name'] . (!empty($it['note']) ? ' (' . $it['note'] . ')' : '') . ' × ' . (int)$it['qty'] . ' = ' . (!empty($it['price_pending']) ? 'مستني تسعير' : money($it['price'] * $it['qty']));
   $waLines[] = 'المنتجات: ' . money($order['total'] - (float)$order['shipping']);
   $waLines[] = 'الشحن: ' . ((float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني');
   $waLines[] = 'الإجمالي: ' . money($order['total']);
@@ -157,11 +169,13 @@ if ($order):
   $notify = order_notify_msg($order);
   $notifyLink = 'https://wa.me/' . wa_intl($order['phone']) . '?text=' . rawurlencode($notify);
   $cur = $order['status'];
+  $pendingPrice = (int)($order['price_pending'] ?? 0);
+  $wasPriced = !empty($order['priced_at']);
 ?>
   <p><a class="btn" href="orders.php">← كل الطلبات</a></p>
   <?php if (!empty($_GET['perr'])): ?><div class="alert">الصورة مش اترفعت. اختار صورة jpg أو png أو webp أقل من 6 ميجا.</div><?php endif; ?>
   <div class="panel">
-    <h2>طلب <?= esc($order['code']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span></h2>
+    <h2>طلب <?= esc($order['code']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span><?php if ($pendingPrice): ?> <span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?></h2>
     <table class="table">
       <tr><th>العميل</th><td><?= esc($order['name']) ?></td></tr>
       <tr><th>الموبايل</th><td><a class="ulink" href="tel:<?= esc($order['phone']) ?>"><?= esc($order['phone']) ?></a> · <a class="ulink" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($order['phone'])) ?>?text=<?= rawurlencode($wa) ?>">واتساب</a></td></tr>
@@ -176,7 +190,7 @@ if ($order):
       <?php if (!empty($order['receipt_img'])): ?>
       <tr><th>إيصال التحويل</th><td><a href="order-receipt.php?id=<?= (int)$order['id'] ?>" target="_blank" rel="noopener"><img src="order-receipt.php?id=<?= (int)$order['id'] ?>" alt="إيصال التحويل" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e6e2d8"></a> <span class="muted small">اضغط للتكبير</span></td></tr>
       <?php endif; ?>
-      <tr><th>الدفع</th><td><?php if ($order['pay_method'] === 'vodafone'): ?>فودافون كاش — كامل المبلغ <b><?= money($order['total']) ?></b> على <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div><?php elseif ((float)($order['deposit'] ?? 0) > 0): ?>كاش عند الاستلام — مقدم الشحن <b><?= money($order['deposit']) ?></b> على فودافون كاش <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div>، والباقي <b><?= money($order['due']) ?></b> للمندوب<?php else: ?>كاش عند الاستلام — <b><?= money($order['total']) ?></b> للمندوب، مفيش مقدم<?php endif; ?></td></tr>
+      <tr><th>الدفع</th><td><?php if ($pendingPrice): ?>مستني تسعير — الدفع بيتحدد بعد ما تحط سعر الخلطة<?php elseif ($order['pay_method'] === 'vodafone'): ?>فودافون كاش — كامل المبلغ <b><?= money($order['total']) ?></b> على <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div><?php elseif ((float)($order['deposit'] ?? 0) > 0): ?>كاش عند الاستلام — مقدم الشحن <b><?= money($order['deposit']) ?></b> على فودافون كاش <b dir="ltr"><?= esc(setting('vodafone')) ?></b><div style="margin-top:6px"><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>">كوبي</button></div>، والباقي <b><?= money($order['due']) ?></b> للمندوب<?php else: ?>كاش عند الاستلام — <b><?= money($order['total']) ?></b> للمندوب، مفيش مقدم<?php endif; ?></td></tr>
       <?php $isDone = ($order['status'] === 'delivered'); $isNew = ($order['status'] === 'new'); $dep = (float)($order['deposit'] ?? 0); ?>
       <tr><th>المستلم</th><td>
         <?php if ($isNew): ?><b>0.00</b> <span class="muted small">— الطلب جديد ولسه مااتراجعش، مفيش مبالغ محتسبة. أول ما تحوّله «قيد التنفيذ» المقدم يتحسب مستلم.</span>
@@ -196,6 +210,9 @@ if ($order):
             'تم شحن طلبك' => 'مرحبًا ' . $order['name'] . '، طلبك رقم ' . $order['code'] . ' اتشحن وفي الطريق إليك. تابع طلبك من هنا: ' . track_link($order),
             'تم تسليم الطلب' => 'مرحبًا ' . $order['name'] . '، طلبك رقم ' . $order['code'] . ' تم تسليمه. شكرًا ليك!',
           ];
+          if ($wasPriced && !$pendingPrice) {
+            $waMsgs = ['السعر جاهز — ابعت للعميل' => 'مرحبًا ' . $order['name'] . '، طلبك رقم ' . $order['code'] . ' اتسعر: الإجمالي ' . money($order['total']) . '. تقدر تدفع دلوقتي — فودافون كاش على ' . setting('vodafone') . '، أو كاش للمندوب عند الاستلام. لو محتاج أي تعديل قولّي.'] + $waMsgs;
+          }
         ?>
         <details class="wa-menu">
           <summary class="btn sm">واتساب للعميل</summary>
@@ -216,11 +233,35 @@ if ($order):
       <tr><th>التاريخ</th><td><?= esc($order['created_at']) ?></td></tr>
       <tr><th>رابط التتبع</th><td><a class="ulink" target="_blank" rel="noopener" href="<?= esc(track_link($order)) ?>"><?= esc(track_link($order)) ?></a></td></tr>
     </table>
+    <?php if ($pendingPrice): ?>
+      <div class="note-box" style="background:#fbf3da;margin:0 0 12px">
+        <b>الطلب ده مستني تسعير</b>
+        <p style="margin:6px 0 0">العميل طلب خلطة كتبها بنفسه من غير سعر. حدد سعر القطعة تحت، والإجمالي هيتحسب لوحده، وبعدها العميل يشوف السعر في صفحة طلبه ويقدر يدفع. مفيش أي رسالة بتتبعت لوحدها — فيه زرار واتساب تحت بالرسالة جاهزة.</p>
+      </div>
+    <?php endif; ?>
     <table class="table" style="margin-top:14px">
       <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
       <tbody>
         <?php foreach ($items as $it): ?>
-          <tr><td><?= esc($it['name']) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= money($it['price']) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+          <tr>
+            <td><?= esc($it['name']) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td>
+            <td><?= !empty($it['price_pending']) ? '<b style="color:#8a5a00">مستني تسعير</b>' : money($it['price']) ?></td>
+            <td><?= (int)$it['qty'] ?></td>
+            <td>
+              <?php if (!empty($it['price_pending'])): ?>
+                <form method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <input type="hidden" name="csrf" value="<?= csrf() ?>">
+                  <input type="hidden" name="action" value="price">
+                  <input type="hidden" name="id" value="<?= (int)$order['id'] ?>">
+                  <input type="hidden" name="item_id" value="<?= (int)$it['id'] ?>">
+                  <input type="number" name="price" step="0.01" min="0" placeholder="السعر" style="max-width:120px" required>
+                  <button class="btn sm primary">حدد السعر</button>
+                </form>
+              <?php else: ?>
+                <?= money($it['price'] * $it['qty']) ?>
+              <?php endif; ?>
+            </td>
+          </tr>
         <?php endforeach; ?>
       </tbody>
     </table>
@@ -389,7 +430,7 @@ if ($order):
       <tbody>
       <?php foreach ($rows as $o): ?>
         <tr>
-          <td data-label="رقم الطلب"><?= esc($o['code']) ?></td>
+          <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?></td>
           <td data-label="العميل"><?= esc($o['name']) ?></td>
           <td data-label="الموبايل"><?= esc($o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($o['phone2']) ?></span><?php endif; ?></td>
           <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>

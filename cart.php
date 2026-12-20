@@ -21,6 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = t('cart_title');
 require __DIR__ . '/includes/header.php';
 $cart = cart_items();
+$hasPending = false;
+foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta']['pending'])) { $hasPending = true; break; } }
 ?>
 <h1 class="page-title">سلة الشراء</h1>
 <?php if (!$cart['items']): ?>
@@ -41,7 +43,7 @@ $cart = cart_items();
             <a class="ulink" href="product.php?id=<?= (int)$it['id'] ?>"><?= esc($it['name_ar']) ?></a>
           <?php endif; ?>
         </td>
-        <td><?= money($it['price']) ?></td>
+        <td><?= (!empty($it['meta']['pending']) ? '<span class="muted">مستني تسعير</span>' : money($it['price'])) ?></td>
         <td>
           <form method="post" class="inline">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -51,7 +53,7 @@ $cart = cart_items();
             <button class="btn sm">تحديث</button>
           </form>
         </td>
-        <td><b><?= money($it['line']) ?></b></td>
+        <td><b><?= (!empty($it['meta']['pending']) ? '<span class="muted">—</span>' : money($it['line'])) ?></b></td>
         <td>
           <form method="post">
             <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -73,6 +75,9 @@ $cart = cart_items();
     <p class="ship-note free">الشحن مجاني — طلبك فوق <?= money($thr) ?>.</p>
   <?php elseif ($fees): ?>
     <p class="ship-note">الشحن بيتحدد حسب المحافظة في صفحة إتمام الطلب — من <?= money(min($fees)) ?> لـ <?= money(max($fees)) ?>. والشحن مجاني لو إجمالي المنتجات وصل <?= money($thr) ?>.</p>
+  <?php endif; ?>
+  <?php if ($hasPending): ?>
+    <p class="ship-note">في سطر في السلة مستني تسعير — بنجهّز الخلطة وبنحدد سعرها، والسعر بيتضاف على الطلب. مش محتاج تدفع حاجة دلوقتي، وهنبعتهولك أول ما يبقى جاهز.</p>
   <?php endif; ?>
   <div class="cart-total">
     <span><?= esc(t('total')) ?>: <b><?= money($cart['total']) ?></b></span>

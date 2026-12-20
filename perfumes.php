@@ -23,7 +23,7 @@ $pfMixes = [];
 try {
   $pfMixes = db()->query('SELECT * FROM perfume_mixes WHERE is_active=1 ORDER BY sort, id')->fetchAll();
 } catch (Throwable $e) { $pfMixes = []; }
-$mixDone = null; $mixErr = '';
+$mixDone = null; $mixErr = ''; $customErr = ''; $customVal = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '') === 'mix') {
   $mid  = (int)($_POST['mix_id'] ?? 0);
   $size = trim((string)($_POST['size'] ?? ''));
@@ -37,6 +37,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '')
     header('Location: cart.php'); exit;
   }
 }
+// خلطة كتبها العميل بنفسه: بتتضاف للسلة من غير سعر، والأدمن هو اللي يحدد السعر
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['pf_action'] ?? '') === 'custom') {
+  $customVal = trim((string)($_POST['custom_mix'] ?? ''));
+  $csize = trim((string)($_POST['custom_size'] ?? ''));
+  $cqty  = max(1, min(5, (int)($_POST['custom_qty'] ?? 1)));
+  if (mb_strlen($customVal) < 3) $customErr = 'اكتب الخلطة اللي عايزها (٣ حروف على الأقل).';
+  elseif (!isset($pfSizeKeys[$csize])) $customErr = 'اختار الحجم أو التيستر.';
+  else {
+    cart_add_custom('برفان تركيب — ' . $customVal, 0.0, $cqty, ['mix' => $customVal, 'size' => $pfSizeKeys[$csize], 'pending' => 1]);
+    header('Location: cart.php'); exit;
+  }
+}
+$mixOpen = ($mixDone || $mixErr !== '' || $customErr !== '');
 require __DIR__ . '/includes/header.php';
 ?>
 <style>
@@ -85,8 +98,8 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <div class="pf-tabs" role="tablist">
-  <button type="button" class="pf-tab<?= $mixDone || $mixErr !== '' ? '' : ' on' ?>" data-panel="ready" role="tab" aria-selected="<?= $mixDone || $mixErr !== '' ? 'false' : 'true' ?>">برفانات جاهزة</button>
-  <button type="button" class="pf-tab<?= $mixDone || $mixErr !== '' ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixDone || $mixErr !== '' ? 'true' : 'false' ?>">برفانات تركيب</button>
+  <button type="button" class="pf-tab<?= $mixOpen ? '' : ' on' ?>" data-panel="ready" role="tab" aria-selected="<?= $mixOpen ? 'false' : 'true' ?>">برفانات جاهزة</button>
+  <button type="button" class="pf-tab<?= $mixOpen ? ' on' : '' ?>" data-panel="mix" role="tab" aria-selected="<?= $mixOpen ? 'true' : 'false' ?>">برفانات تركيب</button>
 </div>
 
 <section class="pf-panel" id="pf-ready">
@@ -109,8 +122,9 @@ require __DIR__ . '/includes/header.php';
   <?php endif; ?>
 </section>
 
-<section class="pf-panel" id="pf-mix"<?= $mixDone || $mixErr !== '' ? '' : ' hidden' ?>>
+<section class="pf-panel" id="pf-mix"<?= $mixOpen ? '' : ' hidden' ?>>
   <?php if ($mixErr !== ''): ?><div class="pf-err"><?= esc($mixErr) ?></div><?php endif; ?>
+  <?php if ($customErr !== ''): ?><div class="pf-err"><?= esc($customErr) ?></div><?php endif; ?>
 
 
   <?php if (!$pfMixes): ?>
@@ -165,6 +179,38 @@ require __DIR__ . '/includes/header.php';
       </div>
     </form>
   <?php endif; ?>
+
+  <div class="pf-note" id="pf-custom" style="margin:18px 0 0">
+    <b style="font-size:1.05rem">مش لاقي خلطتك؟ اكتبها بنفسك</b>
+    <p class="muted small" style="margin:6px 0 0">اكتب الخلطة اللي عايزها بكلامك واختار الحجم أو التيستر. مفيش سعر هنا — بنجهّزها وبنحدد سعرها ونبعتهولك، وبعدها تقدر تدفع.</p>
+    <form method="post" action="#pf-mix" style="display:grid;gap:14px;margin-top:14px">
+      <input type="hidden" name="pf_action" value="custom">
+      <div>
+        <label for="pf-custom-mix">الخلطة اللي عايزها</label>
+        <input id="pf-custom-mix" name="custom_mix" maxlength="80" value="<?= esc($customVal) ?>" placeholder="مثال: خلطة عود ومسك، حلو وثقيل" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff">
+      </div>
+      <div>
+        <label>الحجم أو التيستر</label>
+        <div class="pf-chips">
+          <?php $cf = true; foreach ($pfSizeKeys as $k => $lbl): ?>
+            <label class="pf-chip<?= ($k === 't5' || $k === 't10') ? ' tester' : '' ?>">
+              <input type="radio" name="custom_size" value="<?= esc($k) ?>"<?= $cf ? ' checked' : '' ?>>
+              <span><?= esc($lbl) ?></span>
+            </label>
+          <?php $cf = false; endforeach; ?>
+        </div>
+      </div>
+      <div class="pf-row">
+        <div>
+          <label for="pf-custom-qty">الكمية</label>
+          <select id="pf-custom-qty" name="custom_qty">
+            <?php for ($ci = 1; $ci <= 5; $ci++): ?><option value="<?= $ci ?>"><?= $ci ?></option><?php endfor; ?>
+          </select>
+        </div>
+        <div><button class="btn primary" style="width:100%">أضفها للطلب</button></div>
+      </div>
+    </form>
+  </div>
 </section>
 
 <script>

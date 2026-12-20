@@ -13,7 +13,7 @@ if (!$order) { http_response_code(404); echo '<p class="muted">' . esc(L('الط
 $items = db()->prepare('SELECT oi.*, p.name_en AS name_en FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id WHERE oi.order_id=?'); $items->execute([$order['id']]); $items = $items->fetchAll();
 $waLines = [];
 $waLines[] = L('طلب جديد رقم ', 'New order no. ') . $order['code'];
-foreach ($items as $it) $waLines[] = '- ' . item_name($it) . ' × ' . $it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+foreach ($items as $it) $waLines[] = '- ' . item_name($it) . ' × ' . $it['qty'] . ' = ' . (!empty($it['price_pending']) ? L('مستني تسعير', 'waiting for price') : money($it['price'] * $it['qty']));
 $waLines[] = L('المنتجات: ', 'Products: ') . money($order['total'] - (float)$order['shipping']);
 $waLines[] = L('الشحن: ', 'Shipping: ') . ((float)$order['shipping'] > 0 ? money($order['shipping']) : L('مجاني', 'Free'));
 $waLines[] = L('الإجمالي: ', 'Total: ') . money($order['total']);
@@ -22,6 +22,8 @@ $waLines[] = L('الموبايل: ', 'Phone: ') . $order['phone'];
 if (!empty($order['phone2'])) $waLines[] = L('موبايل تاني: ', 'Second phone: ') . $order['phone2'];
 $waLines[] = L('المحافظة: ', 'Governorate: ') . gov_name($order['governorate']);
 $waLines[] = L('العنوان: ', 'Address: ') . $order['address'];
+$pendingPrice = (int)($order['price_pending'] ?? 0);
+$wasPriced = !empty($order['priced_at']);
 $isCod = $order['pay_method'] === 'cod';
 $dep = (float)($order['deposit'] ?? 0); $due = (float)($order['due'] ?? 0);
 if ($isCod && $dep > 0) {
@@ -54,22 +56,35 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
     <thead><tr><th><?= esc(L('المنتج', 'Product')) ?></th><th><?= esc(L('الكمية', 'Qty')) ?></th><th><?= esc(L('السعر', 'Price')) ?></th></tr></thead>
     <tbody>
       <?php foreach ($items as $it): ?>
-        <tr><td><?= esc(item_name($it)) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+        <tr><td><?= esc(item_name($it)) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= (int)$it['qty'] ?></td><td><?= !empty($it['price_pending']) ? '<span class="muted">' . esc(L('مستني تسعير', 'Waiting for price')) . '</span>' : money($it['price'] * $it['qty']) ?></td></tr>
       <?php endforeach; ?>
     </tbody>
   </table>
   <div class="sum">
-    <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
+    <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?><?= $pendingPrice ? ' <span class="muted small">' . esc(L('+ سعر الخلطة بعد التسعير', '+ the mix price once priced')) . '</span>' : '' ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
     <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?></span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني', 'Free')) ?></b></div>
     <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b><?= money($order['total']) ?></b></span></div>
   </div>
-  <?php if ($isCod && $dep > 0): ?>
+  <?php if ($pendingPrice): ?>
+    <div class="note-box" style="background:#fbf3da">
+      <b><?= esc(L('الطلب مستني تسعير', 'This order is waiting for a price')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('الخلطة اللي طلبتها بنجهّزها وبنحدد سعرها. مش محتاج تدفع أي حاجة دلوقتي — هنبعتلك السعر على واتساب، وأول ما يوصلك تقدر تدفع من هنا.', 'We are preparing your mix and setting its price. Nothing to pay now — we will send you the price on WhatsApp, and you can pay from here as soon as it arrives.')) ?></p>
+    </div>
+  <?php elseif ($wasPriced): ?>
+    <div class="note-box" style="background:#eef7f0">
+      <b><?= esc(L('تم تسعير طلبك ✓', 'Your order has been priced ✓')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('الإجمالي بقى ', 'The total is now ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' — تقدر تدفع دلوقتي.', ' — you can pay now.')) ?></p>
+      <p style="margin:8px 0 0"><a class="btn sm" target="_blank" rel="noopener" href="<?= esc(wa_link(L('بخصوص طلب ', 'About order ') . $order['code'] . L(' — عايز أدفع', ' — I want to pay'))) ?>"><?= esc(L('ابعت التحويل على واتساب', 'Send the transfer on WhatsApp')) ?></a></p>
+    </div>
+  <?php endif; ?>
+  <?php if (!$pendingPrice && $isCod && $dep > 0): ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('مقدم الشحن (فودافون كاش)', 'Shipping deposit (Vodafone Cash)')) ?></span><b><?= money($dep) ?></b></div>
       <div class="sum-row"><span><?= esc(L('الباقي عند الاستلام', 'Remainder on delivery')) ?></span><b><?= money($due) ?></b></div>
     </div>
   <?php endif; ?>
-  <?php if ($order['pay_method'] === 'vodafone'): ?>
+  <?php if ($pendingPrice): ?>
+  <?php elseif ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box" style="background:#fbf3da">
       <b><?= esc(L('الدفع: فودافون كاش — كامل قيمة الطلب', 'Payment: Vodafone Cash — the full order value')) ?></b>
       <p style="margin:6px 0 0"><?= esc(L('بتحوّل ', 'Transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على فودافون كاش', ' by Vodafone Cash')) ?> </p><div class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></div><p style="margin:6px 0 0"><?= esc(L('قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.', 'Before shipping. Nothing is paid to the courier.')) ?></p>
@@ -87,7 +102,8 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
   <?php endif; ?>
   <?php if (!empty($order['phone2'])): ?><p><?= esc(L('موبايل تاني: ', 'Second phone: ')) ?><b><?= esc($order['phone2']) ?></b></p><?php endif; ?>
   <?php if (!empty($order['extra'])): ?><div class="note-box"><b><?= esc(L('تفاصيل زيادة', 'Extra details')) ?></b><p style="margin:6px 0 0"><?= nl2br(esc($order['extra'])) ?></p></div><?php endif; ?>
-  <?php if ($order['pay_method'] === 'vodafone'): ?>
+  <?php if ($pendingPrice): ?>
+  <?php elseif ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box">
       <b><?= esc(L('تعليمات فودافون كاش', 'Vodafone Cash instructions')) ?></b>
       <ol>

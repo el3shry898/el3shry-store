@@ -269,6 +269,31 @@ function order_set_status(int $oid, string $status): void {
   db()->prepare('UPDATE orders SET ' . implode(',', $sets) . ' WHERE id=?')->execute($args);
   if (!order_events_reconcile($oid, $status)) order_log($oid, $status);
 }
+// سطر مستني تسعير (خلطة كتبها العميل بنفسه): بعد ما الأدمن يحدد السعر بنعيد حساب إجمالي الطلب
+function order_has_pending(int $oid): bool {
+  $st = db()->prepare('SELECT COUNT(*) c FROM order_items WHERE order_id=? AND price_pending=1');
+  $st->execute([$oid]);
+  return (int)($st->fetch()['c'] ?? 0) > 0;
+}
+function order_recalc(int $oid): void {
+  $st = db()->prepare('SELECT * FROM orders WHERE id=?'); $st->execute([$oid]); $o = $st->fetch();
+  if (!$o) return;
+  $sm = db()->prepare('SELECT COALESCE(SUM(price*qty),0) s FROM order_items WHERE order_id=?');
+  $sm->execute([$oid]);
+  $products = (float)($sm->fetch()['s'] ?? 0);
+  $ship = (float)$o['shipping'];
+  $total = round($products + $ship, 2);
+  $pending = order_has_pending($oid) ? 1 : 0;
+  $dep = (float)($o['deposit'] ?? 0); $due = (float)($o['due'] ?? 0);
+  if ((int)($o['price_pending'] ?? 0) === 1) {
+    // طلب كان مستني تسعير: مفيش مبلغ اتحصّل وقت الطلب، فالدفع كله بعد التسعير
+    $dep = 0.0; $due = $total;
+  } elseif ($o['pay_method'] === 'cod') {
+    list($dep, $due) = cod_upfront($total, $ship);
+  }
+  db()->prepare('UPDATE orders SET total=?, deposit=?, due=?, price_pending=?, priced_at=IF(?=0 AND priced_at IS NULL, NOW(), priced_at) WHERE id=?')
+    ->execute([$total, $dep, $due, $pending, $pending, $oid]);
+}
 function fmt_dt(?string $d): string {
   if (!$d) return '';
   $t = strtotime($d); if (!$t) return '';

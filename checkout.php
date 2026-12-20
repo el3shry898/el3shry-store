@@ -5,11 +5,14 @@ require_once __DIR__ . '/includes/lang.php';
 start_session();
 $cart = cart_items();
 if (!$cart['items']) { header('Location: cart.php'); exit; }
+$hasPending = false;
+foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta']['pending'])) { $hasPending = true; break; } }
 $errors = [];
 $allOffers = ship_free($cart['total']);
 $fees = shipping_map();
 $old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => 'cairo', 'extra' => '', 'pay_method' => 'vodafone'];
 list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0)), $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0));
+if ($hasPending) { $codDep = 0.0; $codDue = 0.0; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   foreach ($old as $k => $v) $old[$k] = trim((string)($_POST[$k] ?? $v));
@@ -24,11 +27,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   list($codDep, $codDue) = cod_upfront($grand, $ship);
   $deposit = $old['pay_method'] === 'cod' ? $codDep : 0.0;
   $dueAmt  = $old['pay_method'] === 'cod' ? $codDue : 0.0;
+  if ($hasPending) { $deposit = 0.0; $dueAmt = 0.0; }
   // إيصال تحويل فودافون كاش
   $rf = $_FILES['receipt'] ?? null;
   $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
   // الإيصال مطلوب في أي حالة فيها تحويل فودافون كاش مقدم: دفع كامل فودافون، أو مقدم شحن مع الدفع عند الاستلام
-  $needsReceipt = ($old['pay_method'] === 'vodafone') || ($deposit > 0);
+  $needsReceipt = !$hasPending && (($old['pay_method'] === 'vodafone') || ($deposit > 0));
   if ($needsReceipt && !$hasReceipt) {
     $errors[] = ($old['pay_method'] === 'vodafone')
       ? L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.')
@@ -60,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st = $pdo->prepare('INSERT INTO orders (code,token,name,phone,phone2,address,governorate,extra,pay_method,total,shipping,deposit,due,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
     $st->execute([$code, $token, $old['name'], preg_replace('/\s+/', '', $old['phone']), $phone2, $old['address'], $old['governorate'], $old['extra'], $old['pay_method'], $grand, $ship, $deposit, $dueAmt, 'new']);
     $oid = (int)$pdo->lastInsertId();
+    if ($hasPending) { $pdo->prepare('UPDATE orders SET price_pending=1 WHERE id=?')->execute([$oid]); }
     if ($hasReceipt && !$errors) {
       $rdir = __DIR__ . '/uploads/receipts';
       if (!is_dir($rdir)) { @mkdir($rdir, 0755, true); }
@@ -70,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     }
     $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'new']);
-    $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty,note) VALUES (?,?,?,?,?,?)');
+    $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty,note,price_pending) VALUES (?,?,?,?,?,?,?)');
     $dec = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id=?');
     foreach ($cart['items'] as $it) {
       $itemNote = null;
@@ -81,7 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($m['size'])) $bits[] = 'الحجم: ' . $m['size'];
         $itemNote = $bits ? mb_substr(implode(' — ', $bits), 0, 200) : null;
       }
-      $ins->execute([$oid, !empty($it['id']) ? (int)$it['id'] : null, $it['name_ar'], $it['price'], $it['qty'], $itemNote]);
+      $pend = (!empty($it['custom']) && !empty($it['meta']['pending'])) ? 1 : 0;
+      $ins->execute([$oid, !empty($it['id']) ? (int)$it['id'] : null, $it['name_ar'], $it['price'], $it['qty'], $itemNote, $pend]);
       if (!empty($it['id'])) $dec->execute([(int)$it['qty'], (int)$it['id']]);
     }
     $pdo->commit();
@@ -111,6 +117,12 @@ require __DIR__ . '/includes/header.php';
   </section>
   <section class="panel">
     <h2><?= esc(L('طريقة الدفع', 'Payment method')) ?></h2>
+    <?php if ($hasPending): ?>
+      <div class="note-box" style="background:#fbf3da;margin:0 0 12px">
+        <b><?= esc(L('في طلبك خلطة لسه هتتسعر', 'Your order has a mix that still needs a price')) ?></b>
+        <p style="margin:6px 0 0"><?= esc(L('الخلطة اللي كتبتها بنجهّزها وبنحدد سعرها. مش محتاج تحوّل أي حاجة دلوقتي — اختار طريقة الدفع اللي تريحك، وأول ما السعر يبقى جاهز هنبعتهولك على واتساب وتقدر تدفع.', 'We are preparing the mix you wrote and setting its price. Nothing to transfer now — pick how you want to pay, and as soon as the price is ready we will send it to you on WhatsApp so you can pay.')) ?></p>
+      </div>
+    <?php endif; ?>
     <label class="radio">
       <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
       <span><b><?= esc(L('فودافون كاش', 'Vodafone Cash')) ?></b><br><span class="muted small"><?= esc(L('حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.', 'Transfer the amount to the number below and send us the transfer photo on WhatsApp after confirming the order.')) ?></span>
@@ -138,6 +150,7 @@ require __DIR__ . '/includes/header.php';
 (function () {
   var fees = <?= json_encode(array_reduce(GOVS, function ($c, $g) use ($fees) { $c[$g[0]] = ['name' => gov_name($g[0]), 'fee' => $fees[$g[0]] ?? 0]; return $c; }, []), JSON_UNESCAPED_UNICODE) ?>;
   var allOffers = <?= $allOffers ? 'true' : 'false' ?>;
+  var pendingOrder = <?= $hasPending ? 'true' : 'false' ?>;
   var items = <?= json_encode((float)$cart['total']) ?>;
 
   var sel = document.querySelector('select[name="governorate"]');
@@ -152,7 +165,7 @@ require __DIR__ . '/includes/header.php';
     document.getElementById('govName').textContent = row.name;
     document.getElementById('shipVal').textContent = allOffers ? FREE : fmt(ship);
     document.getElementById('grandVal').textContent = fmt(grand);
-    var dep = ship;
+    var dep = pendingOrder ? 0 : ship;
     document.getElementById('depVal').textContent = fmt(dep);
     document.getElementById('dueVal').textContent = fmt(grand - dep);
     var note = document.getElementById('codFreeNote');
