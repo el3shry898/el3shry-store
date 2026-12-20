@@ -56,7 +56,7 @@ try { $pendingDrafts = (int)db()->query("SELECT COUNT(*) c FROM product_drafts W
 <body>
 <div class="admin-shell">
   <aside class="admin-side">
-    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-name"><span class="bn-w">el3shry</span><span class="bn-g">_store</span></span></div>
+    <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></div>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <a class="<?= $active === 'reviews' ? 'active' : '' ?>" href="reviews.php">المراجعات<?= $pendingReviews ? ' (' . $pendingReviews . ')' : '' ?></a>
