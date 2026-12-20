@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // إيصال تحويل فودافون كاش
   $rf = $_FILES['receipt'] ?? null;
   $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+  if ($old['pay_method'] === 'vodafone' && !$hasReceipt) $errors[] = L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.');
   if ($hasReceipt) {
     if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = L('فشل رفع صورة الإيصال، جرّب تاني.', 'The receipt photo did not upload, try again.');
     elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = L('صورة الإيصال لازم تكون أقل من 6 ميجا.', 'The receipt photo must be under 6 MB.');
@@ -105,7 +106,7 @@ require __DIR__ . '/includes/header.php';
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
       <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('بتدفع مصاريف الشحن مقدم على فودافون كاش ', 'You pay the shipping cost up front by Vodafone Cash ')) ?><?= esc(setting('vodafone')) ?><?= esc(L('، والباقي كاش للمندوب عند التسليم.', ', and the rest in cash to the courier on delivery.')) ?></span></span>
     </label>
-    <label><?= esc(L('صورة إيصال التحويل (اختياري)', 'Transfer receipt photo (optional)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو الدفع فودافون كاش تقدر ترفع صورة التحويل عشان نأكد الطلب بسرعة — مش إجباري، وتقدر تبعتها على واتساب بعد ما تطلب.', 'With Vodafone Cash you can upload the transfer photo so we confirm faster — it is optional, and you can also send it on WhatsApp after ordering.')) ?></span></label>
+    <label><?= esc(L('صورة إيصال التحويل (مطلوبة لو اخترت فودافون كاش)', 'Transfer receipt photo (required if you chose Vodafone Cash)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو الدفع فودافون كاش، ارفع صورة التحويل عشان نأكد الطلب بسرعة. لو الدفع عند الاستلام مش لازم.', 'With Vodafone Cash, upload the transfer photo so we can confirm the order quickly. With cash on delivery it is not needed.')) ?></span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
