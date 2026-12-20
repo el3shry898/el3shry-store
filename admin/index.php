@@ -46,6 +46,72 @@ $latest = $pdo->query('SELECT * FROM orders ORDER BY id DESC LIMIT 8')->fetchAll
   <div class="stat"><b><?= $hidden ?></b><span>منتجات مخفية</span></div>
 </div>
 
+<?php
+// أرقام المحل (كل الشهور) — الشحن والكاش
+$canShop = admin_perm('shop_sales') !== null;
+$canShip = admin_perm('ship') !== null;
+$canCash = admin_perm('cash') !== null;
+$shopRev = 0.0; $shopCost = 0.0; $expAll = 0.0; $netAll = 0.0;
+if ($canShop) {
+  try {
+    $r = $one("SELECT COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE channel='shop'");
+    $shopRev = (float)($r['rev'] ?? 0); $shopCost = (float)($r['cost'] ?? 0);
+    $expAll = (float)($one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses')['s'] ?? 0);
+    $netAll = round(($shopRev - $shopCost) - $expAll, 2);
+  } catch (Throwable $e) {}
+}
+$shipAmt = 0.0; $shipPaid = 0.0; $shipDue = 0.0;
+if ($canShip) {
+  try {
+    $r = $one('SELECT COALESCE(SUM(amount),0) a, COALESCE(SUM(paid),0) p FROM shop_recharges');
+    $shipAmt = (float)($r['a'] ?? 0); $shipPaid = (float)($r['p'] ?? 0); $shipDue = round($shipAmt - $shipPaid, 2);
+  } catch (Throwable $e) {}
+}
+$cashW = 0.0; $cashC = 0.0; $feeMonth = 0.0;
+if ($canCash) {
+  try {
+    $r = $one('SELECT COALESCE(SUM(wdelta),0) w, COALESCE(SUM(cdelta),0) c FROM shop_cash');
+    $cashW = (float)($r['w'] ?? 0); $cashC = (float)($r['c'] ?? 0);
+    $feeMonth = (float)($one("SELECT COALESCE(SUM(fee),0) s FROM shop_cash WHERE kind='op' AND on_date BETWEEN ? AND ?", [date('Y-m-01'), date('Y-m-t')])['s'] ?? 0);
+  } catch (Throwable $e) {}
+}
+$cashTotal = round($cashW + $cashC, 2);
+?>
+<?php if ($canShop): ?>
+<div class="panel">
+  <h2>مبيعات المحل</h2>
+  <p class="muted small">إجمالي كل الشهور — من تاب «مبيعات المحل».</p>
+  <div class="stats" style="margin:0">
+    <div class="stat"><b><?= money($shopRev) ?></b><span>إجمالي المبيعات</span></div>
+    <div class="stat"><b><?= money($expAll) ?></b><span>المصروفات</span></div>
+    <div class="stat"><b><?= money($netAll) ?></b><span>صافي المحل</span></div>
+  </div>
+</div>
+<?php endif; ?>
+<?php if ($canShip): ?>
+<div class="panel">
+  <h2>الشحن</h2>
+  <p class="muted small">إجمالي كل الشهور — من تاب «الشحن».</p>
+  <div class="stats" style="margin:0">
+    <div class="stat"><b><?= money($shipAmt) ?></b><span>إجمالي المشحون</span></div>
+    <div class="stat"><b><?= money($shipPaid) ?></b><span>المسدد</span></div>
+    <div class="stat"><b><?= money($shipDue) ?></b><span>المتبقي على العملاء</span></div>
+  </div>
+</div>
+<?php endif; ?>
+<?php if ($canCash): ?>
+<div class="panel">
+  <h2>الكاش</h2>
+  <p class="muted small">أرقام لحظية (الرصيد الحالي) مش مرتبطة بالشهر المختار — عمولة الشهر لوحدها للشهر الحالي.</p>
+  <div class="stats" style="margin:0">
+    <div class="stat"><b><?= money($cashW) ?></b><span>رصيد المحفظة</span></div>
+    <div class="stat"><b><?= money($cashC) ?></b><span>النقدي في إيده</span></div>
+    <div class="stat"><b><?= money($cashTotal) ?></b><span>الإجمالي</span></div>
+    <div class="stat"><b><?= money($feeMonth) ?></b><span>عمولة الشهر</span></div>
+  </div>
+</div>
+<?php endif; ?>
+
 <div class="panel">
   <h2>الزيارات</h2>
   <p class="muted small">عدّاد داخلي: كل زيارة بتتسجل بتاريخها والصفحة، و IP متشفّر (مش بنحفظ الـ IP نفسه). صفحات لوحة التحكم مش بتتحسب.</p>
