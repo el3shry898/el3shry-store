@@ -28,6 +28,7 @@ $acc = $sum('channel=? AND kind=?' . $MW, array_merge(['shop', 'acc'], $mArgs));
 $fix = $sum('channel=? AND kind=?' . $MW, array_merge(['shop', 'fix'], $mArgs));
 $shopAll = $sum('channel=?' . $MW, array_merge(['shop'], $mArgs));
 $exp = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses WHERE spent_on BETWEEN ? AND ?', $mArgs);
+$expCnt = $one('SELECT COUNT(*) n FROM shop_expenses WHERE spent_on BETWEEN ? AND ?', $mArgs);
 $accAll = $sum('channel=? AND kind=?', ['shop', 'acc']);
 $fixAll = $sum('channel=? AND kind=?', ['shop', 'fix']);
 $shopTotAll = $sum('channel=?', ['shop']);
@@ -169,6 +170,7 @@ $neg = function ($v) { return $v < 0 ? ' style="color:#c02626"' : ''; };
 <p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b><?= (int)($expCnt['n'] ?? 0) ?></b><span>عدد المصروفات</span></div>
 </div>
 <?php endif; ?>
 

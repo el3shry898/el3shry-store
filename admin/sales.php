@@ -553,6 +553,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b><?= count($expRows) ?></b><span>عدد المصروفات</span></div>
 </div>
 <p class="shop-row-label">الشحن — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
