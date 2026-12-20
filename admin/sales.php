@@ -2,17 +2,51 @@
 $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
+$kind = $isShop ? (string)($_GET['kind'] ?? 'acc') : '';
+if ($isShop && !in_array($kind, ['acc', 'fix'], true)) $kind = 'acc';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$back = $self . '?ch=' . $ch;
+$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة'];
+
+try {
+  db()->exec("CREATE TABLE IF NOT EXISTS sales (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    channel VARCHAR(10) NOT NULL,
+    kind VARCHAR(10) NULL,
+    product_id INT NULL,
+    name VARCHAR(150) NOT NULL,
+    buy_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    sell_price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 1,
+    sold_on DATE NOT NULL,
+    customer VARCHAR(100) NULL,
+    note VARCHAR(300) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (channel, sold_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {}
+try { db()->exec("ALTER TABLE sales ADD COLUMN kind VARCHAR(10) NULL AFTER channel"); } catch (Throwable $e) {}
+try {
+  db()->exec("CREATE TABLE IF NOT EXISTS shop_expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(150) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    spent_on DATE NOT NULL,
+    note VARCHAR(300) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (spent_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (Throwable $e) {}
+
+$back = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
   $action = (string)($_POST['action'] ?? '');
+  $postKind = $isShop ? (string)($_POST['kind'] ?? $kind) : null;
+  if ($isShop && !in_array($postKind, ['acc', 'fix'], true)) $postKind = 'acc';
   if ($action === 'add' || $action === 'save') {
     $id = (int)($_POST['id'] ?? 0);
     $name = trim((string)($_POST['name'] ?? ''));
@@ -28,11 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) $day = date('Y-m-d');
     if (!$errors) {
       if ($action === 'add') {
-        db()->prepare('INSERT INTO sales (channel,product_id,name,buy_price,sell_price,qty,sold_on,customer,note) VALUES (?,?,?,?,?,?,?,?,?)')
-          ->execute([$ch, $pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null)]);
+        db()->prepare('INSERT INTO sales (channel,kind,product_id,name,buy_price,sell_price,qty,sold_on,customer,note) VALUES (?,?,?,?,?,?,?,?,?,?)')
+          ->execute([$ch, $postKind, $pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null)]);
       } else {
-        db()->prepare('UPDATE sales SET product_id=?, name=?, buy_price=?, sell_price=?, qty=?, sold_on=?, customer=?, note=? WHERE id=? AND channel=?')
-          ->execute([$pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null), $id, $ch]);
+        db()->prepare('UPDATE sales SET kind=?, product_id=?, name=?, buy_price=?, sell_price=?, qty=?, sold_on=?, customer=?, note=? WHERE id=? AND channel=?')
+          ->execute([$postKind, $pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null), $id, $ch]);
       }
       header('Location: ' . $back . '&saved=1'); exit;
     }
@@ -56,58 +90,103 @@ require __DIR__ . '/includes/header.php';
 $one = function (string $sql, array $args = []) {
   $st = db()->prepare($sql); $st->execute($args); return $st->fetch() ?: [];
 };
-$tot = $one('SELECT COUNT(*) n, COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE channel=?', [$ch]);
-$mon = $one("SELECT COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE channel=? AND YEAR(sold_on)=YEAR(CURDATE()) AND MONTH(sold_on)=MONTH(CURDATE())", [$ch]);
-$best = $one('SELECT name, SUM(qty) q, SUM(sell_price*qty) rev FROM sales WHERE channel=? GROUP BY name ORDER BY q DESC, rev DESC LIMIT 1', [$ch]);
-$rows = db()->prepare('SELECT * FROM sales WHERE channel=? ORDER BY sold_on DESC, id DESC LIMIT 300');
-$rows->execute([$ch]);
-$rows = $rows->fetchAll();
-$prods = $isShop ? [] : db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
-  (SELECT d.source_price FROM product_drafts d WHERE d.product_id=p.id AND d.source_price IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS buy
-  FROM products p ORDER BY p.id DESC')->fetchAll();
-$kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? ORDER BY id DESC LIMIT 400');
-$kn->execute([$ch]);
-$known = []; $knownJs = [];
-foreach ($kn->fetchAll() as $k) {
-  $key = mb_strtolower(trim((string)$k['name']));
-  if ($key === '' || isset($known[$key])) continue;
-  $known[$key] = ['name' => (string)$k['name'], 'b' => (float)$k['buy_price'], 's' => (float)$k['sell_price']];
-  $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
+$sum = function (string $extraSql, array $args) use ($one) {
+  return $one('SELECT COUNT(*) n, COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE ' . $extraSql, $args);
+};
+$MONTH = " AND YEAR(sold_on)=YEAR(CURDATE()) AND MONTH(sold_on)=MONTH(CURDATE())";
+
+if (!$isShop) {
+  $tot = $sum('channel=?', ['store']);
+  $mon = $sum('channel=?' . $MONTH, ['store']);
+  $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? GROUP BY name ORDER BY q DESC LIMIT 1', ['store']);
+  $rows = db()->prepare('SELECT * FROM sales WHERE channel=? ORDER BY sold_on DESC, id DESC LIMIT 300');
+  $rows->execute(['store']); $rows = $rows->fetchAll();
+  $kTot = $tot;
+  $prods = db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
+    (SELECT d.source_price FROM product_drafts d WHERE d.product_id=p.id AND d.source_price IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS buy
+    FROM products p ORDER BY p.id DESC')->fetchAll();
+  $known = []; $knownJs = [];
+  $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? ORDER BY id DESC LIMIT 400');
+  $kn->execute(['store']);
+  foreach ($kn->fetchAll() as $k) {
+    $key = mb_strtolower(trim((string)$k['name']));
+    if ($key === '' || isset($known[$key])) continue;
+    $known[$key] = ['name' => (string)$k['name'], 'b' => (float)$k['buy_price'], 's' => (float)$k['sell_price']];
+    $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
+  }
+} else {
+  $acc = $sum('channel=? AND kind=?', ['shop', 'acc']);
+  $fix = $sum('channel=? AND kind=?', ['shop', 'fix']);
+  $accM = $sum('channel=? AND kind=?' . $MONTH, ['shop', 'acc']);
+  $fixM = $sum('channel=? AND kind=?' . $MONTH, ['shop', 'fix']);
+  $shopAll = $sum('channel=?', ['shop']);
+  $exp = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses');
+  $expM = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses WHERE YEAR(spent_on)=YEAR(CURDATE()) AND MONTH(spent_on)=MONTH(CURDATE())');
+  $kTot = $kind === 'fix' ? $fix : $acc;
+  $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? GROUP BY name ORDER BY q DESC LIMIT 1', ['shop', $kind]);
+  $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? ORDER BY sold_on DESC, id DESC LIMIT 300');
+  $rows->execute(['shop', $kind]); $rows = $rows->fetchAll();
+  $prods = [];
+  $known = []; $knownJs = [];
+  $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? AND kind=? ORDER BY id DESC LIMIT 400');
+  $kn->execute(['shop', $kind]);
+  foreach ($kn->fetchAll() as $k) {
+    $key = mb_strtolower(trim((string)$k['name']));
+    if ($key === '' || isset($known[$key])) continue;
+    $known[$key] = ['name' => (string)$k['name'], 'b' => (float)$k['buy_price'], 's' => (float)$k['sell_price']];
+    $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
+  }
 }
-$rev = (float)$tot['rev']; $cost = (float)$tot['cost'];
-$mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
 
-<p class="muted small">
-  <?php if ($isShop): ?>
-    كل بيعة في المحل بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المتجر ومش بتلمس مخزون الموقع.
-  <?php else: ?>
-    كل بيعة في المتجر (الموقع) بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المحل ومش بتلمس مخزون الموقع.
-  <?php endif; ?>
-</p>
-
+<?php if (!$isShop): ?>
+<p class="muted small">كل بيعة في المتجر (الموقع) بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المحل ومش بتلمس مخزون الموقع.</p>
 <div class="stats">
-  <div class="stat"><b><?= money($rev) ?></b><span>إجمالي البيع</span></div>
-  <div class="stat"><b><?= money($rev - $cost) ?></b><span>إجمالي الربح</span></div>
-  <div class="stat"><b><?= money($mrev - $mcost) ?></b><span>ربح الشهر ده</span></div>
+  <div class="stat"><b><?= money($tot['rev']) ?></b><span>إجمالي البيع</span></div>
+  <div class="stat"><b><?= money((float)$tot['rev'] - (float)$tot['cost']) ?></b><span>إجمالي الربح</span></div>
+  <div class="stat"><b><?= money((float)$mon['rev'] - (float)$mon['cost']) ?></b><span>ربح الشهر ده</span></div>
   <div class="stat"><b><?= (int)$tot['q'] ?></b><span>عدد القطع المباعة</span></div>
-  <div class="stat"><b><?= money($mrev) ?></b><span>بيع الشهر ده</span></div>
+  <div class="stat"><b><?= money($mon['rev']) ?></b><span>بيع الشهر ده</span></div>
 </div>
 <div class="stats">
   <div class="stat"><b style="font-size:1.05rem;line-height:1.35"><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
   <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
-  <div class="stat"><b><?= money($cost) ?></b><span>إجمالي الشرا</span></div>
+  <div class="stat"><b><?= money($tot['cost']) ?></b><span>إجمالي الشرا</span></div>
 </div>
+<?php else: ?>
+<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. الإكسسوارات والصيانة كل واحد ليه بيعاته وأرقامه، وتحتهم إجمالي المحل وصافي المحل بعد المصروفات.</p>
+<div class="stats">
+  <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
+  <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
+  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$exp['s']) ?></b><span>صافي المحل</span></div>
+</div>
+<div class="stats">
+  <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
+  <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
+  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>إجمالي الربح</span></div>
+  <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
+  <div class="stat"><b><?= money((float)$accM['rev'] - (float)$accM['cost'] + (float)$fixM['rev'] - (float)$fixM['cost']) ?></b><span>ربح المحل الشهر ده</span></div>
+</div>
+<p style="margin:0 0 18px"><a class="btn" href="expenses.php">صفحة المصروفات</a></p>
+<div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
+  <?php foreach ($KINDS as $k => $lbl): ?>
+    <a class="btn<?= $kind === $k ? ' primary' : '' ?>" href="<?= esc($self . '?ch=shop&kind=' . $k) ?>" style="text-decoration:none"><?= esc($lbl) ?></a>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
 
 <div class="panel">
-  <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?></h2>
+  <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
   <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — لو بعته قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="<?= $edit ? 'save' : 'add' ?>">
+    <?php if ($isShop): ?><input type="hidden" name="kind" value="<?= esc($kind) ?>"><?php endif; ?>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <?php if (!$isShop): ?>
     <label>المنتج من القائمة (اختياري)
@@ -135,7 +214,7 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
 </div>
 
 <div class="panel">
-  <h2>البيعات (<?= count($rows) ?>)</h2>
+  <h2>البيعات<?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?> (<?= count($rows) ?>)</h2>
   <?php if (!$rows): ?>
     <p class="muted">لسه مفيش بيعات متسجلة هنا.</p>
   <?php else: ?>
@@ -164,6 +243,7 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
     <?php endforeach; ?>
     </tbody>
   </table>
+  <p class="muted small">إجمالي اللي ظاهر: بيع <?= money($kTot['rev']) ?> · شرا <?= money($kTot['cost']) ?> · ربح <?= money((float)$kTot['rev'] - (float)$kTot['cost']) ?></p>
   <?php endif; ?>
 </div>
 
