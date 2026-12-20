@@ -197,7 +197,7 @@ require __DIR__ . '/includes/header.php';
       <tr>
         <td data-label="المدير">
           <b><?= esc($r['name']) ?></b>
-          <div class="muted small" dir="ltr" style="text-align:right">@<?= esc((string)($r['username'] ?? '')) ?></div>
+          <?php if (!empty($r['username'])): ?><div class="muted small" dir="ltr" style="text-align:right">@<?= esc((string)$r['username']) ?></div><?php endif; ?>
           <?php if ($showEmail): ?><div class="muted small" dir="ltr" style="text-align:right"><?= esc($r['email']) ?></div><?php endif; ?>
         </td>
         <td data-label="الموبايل"><?= !empty($r['phone']) ? '<span dir="ltr">' . esc($r['phone']) . '</span>' : '<span class="muted">—</span>' ?></td>
