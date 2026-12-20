@@ -172,8 +172,8 @@ $wmTiles = str_repeat('<span class="wm-t"><b class="wm-ar" dir="rtl">محمد ا
       justify-content:center;gap:8px;white-space:nowrap;pointer-events:none;
       -webkit-user-select:none;user-select:none;font-family:Cairo,system-ui,sans-serif}
 .wm-t b{display:block;font-weight:800;line-height:1.6;pointer-events:none}
-.wm-ar{font-size:16px;letter-spacing:0;color:rgba(31,26,18,.085)}
-.wm-en{font-size:15px;letter-spacing:.6px;color:rgba(31,26,18,.085)}
+.wm-ar{font-size:16px;letter-spacing:0;color:rgba(31,26,18,.16)}
+.wm-en{font-size:15px;letter-spacing:.6px;color:rgba(31,26,18,.16)}
 @media print{.wm{position:fixed;inset:0;z-index:9000}}
 </style>
 
