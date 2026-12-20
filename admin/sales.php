@@ -3,14 +3,14 @@ $ch = (string)($_GET['ch'] ?? 'store');
 if (!in_array($ch, ['store', 'shop'], true)) $ch = 'store';
 $isShop = $ch === 'shop';
 $kind = $isShop ? (string)($_GET['kind'] ?? 'acc') : '';
-if ($isShop && !in_array($kind, ['acc', 'fix', 'exp', 'ship'], true)) $kind = 'acc';
+if ($isShop && !in_array($kind, ['ovw', 'acc', 'fix', 'exp', 'ship'], true)) $kind = 'ovw';
 $active = $isShop ? 'sales-shop' : 'sales-store';
 $title = $isShop ? 'مبيعات المحل' : 'مبيعات المتجر';
 require __DIR__ . '/includes/auth.php';
 $a = require_admin();
 $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
-$KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
+$KINDS = ['ovw' => 'نظرة عامة', 'acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
 $RC_TYPES = ['credit' => 'رصيد', 'net' => 'نت', 'bundle' => 'باقة'];
 
 
@@ -409,13 +409,16 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 </div>
 <?php $carryBox(); ?>
 <?php else: ?>
-<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. اختار الشهر من فوق، وكل رقم تحت بيخص الشهر ده لوحده — وتحتهم إجمالي كل الشهور.</p>
+<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. اختار الشهر من فوق، وكل تاب فيه أرقامه بس — والأرقام العامة (إجمالي المحل وصافي المحل وإجمالي كل الشهور والرصيد المرحّل) في تاب «نظرة عامة».</p>
 <style>
 .shop-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .shop-row-label{margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem}
 @media (max-width:820px){.shop-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <?php $monthBar(); ?>
+<?php $tabCurrent = $kind; include __DIR__ . '/includes/shop-tabs.php'; ?>
+
+<?php if ($kind === 'ovw'): ?>
 <p class="shop-row-label">الإكسسوارات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
@@ -446,8 +449,33 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
   </div>
 </div>
-<?php if ($kind !== 'ship') $carryBox(); ?>
-<?php $tabCurrent = $kind; include __DIR__ . '/includes/shop-tabs.php'; ?>
+<?php $carryBox(); ?>
+
+<?php elseif ($kind === 'acc'): ?>
+<p class="shop-row-label">الإكسسوارات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
+  <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
+  <div class="stat"><b><?= (int)$acc['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+</div>
+
+<?php elseif ($kind === 'fix'): ?>
+<p class="shop-row-label">الصيانة — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
+  <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
+  <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
+  <div class="stat"><b><?= (int)$fix['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+</div>
+
+<?php elseif ($kind === 'exp'): ?>
+<p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b><?= count($expRows) ?></b><span>عدد المصروفات</span></div>
+</div>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if ($isShop && $kind === 'ship'): ?>
@@ -562,7 +590,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 </div>
 <?php endif; ?>
 
-<?php if ($kind !== 'exp' && $kind !== 'ship'): ?>
+<?php if (!$isShop || $kind === 'acc' || $kind === 'fix'): ?>
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
   <p class="muted small" style="margin:-6px 0 12px"><?= $isShop ? 'اكتب اسم المنتج — سعر الشرا والبيع بييجوا لوحدهم من صفحة «تسعير الإكسسوارات» أو من آخر بيعة بنفس الاسم.' : 'اختار المنتج من اللستة أو اكتب اسمه — لو بعت نفس المنتج قبل كده، سعر الشرا والبيع بييجوا لوحدهم.' ?></p>

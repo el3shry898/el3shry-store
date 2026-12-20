@@ -3,7 +3,7 @@
 if (!isset($self) || $self === '') $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
 $tabMonth = (isset($month) && preg_match('/^\d{4}-\d{2}$/', (string)$month)) ? (string)$month : date('Y-m');
 $tabCur = isset($tabCurrent) ? (string)$tabCurrent : (string)($_GET['kind'] ?? '');
-$tabList = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
+$tabList = ['ovw' => 'نظرة عامة', 'acc' => 'إكسسوارات', 'fix' => 'صيانة', 'ship' => 'الشحن', 'exp' => 'المصروفات'];
 ?>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px">
   <?php foreach ($tabList as $tk => $tlbl): ?>
