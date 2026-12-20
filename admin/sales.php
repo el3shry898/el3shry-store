@@ -255,7 +255,7 @@ if (!$isShop) {
   // الشحن: عمليات الشهر + اللي عند الناس في كل الشهور
   $rcRows = []; $rcDebts = []; $rcDueTotal = 0.0;
   $rcMonth = ['n' => 0, 'amt' => 0.0, 'cost' => 0.0, 'paid' => 0.0, 'due' => 0.0];
-  if ($kind === 'ship') {
+  if ($kind === 'ship' || $kind === 'ovw') {
     try {
       $stR = db()->prepare('SELECT * FROM shop_recharges WHERE on_date BETWEEN ? AND ? ORDER BY on_date DESC, id DESC');
       $stR->execute($mArgs); $rcRows = $stR->fetchAll();
@@ -439,6 +439,14 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
   <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
   <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+</div>
+<p class="shop-row-label">الشحن — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($rcMonth['amt']) ?></b><span>إجمالي الشحن</span></div>
+  <div class="stat"><b><?= money($rcMonth['cost']) ?></b><span>تكلفة الشحن</span></div>
+  <div class="stat"><b><?= money(round($rcMonth['amt'] - $rcMonth['cost'], 2)) ?></b><span>ربح الشحن</span></div>
+  <div class="stat"><b><?= money($rcMonth['paid']) ?></b><span>المسدد من عمليات الشهر</span></div>
+  <div class="stat"><b<?= $rcDueTotal > 0 ? ' style="color:#c02626"' : '' ?>><?= money($rcDueTotal) ?></b><span>اللي لسه عند الناس (كل الشهور)</span></div>
 </div>
 <div class="panel" style="padding:12px 14px">
   <p class="shop-row-label" style="margin:0 0 8px">إجمالي كل الشهور</p>
