@@ -113,7 +113,7 @@ $mrev = (float)$mon['rev']; $mcost = (float)$mon['cost'];
   <div class="stat"><b><?= money($mrev) ?></b><span>بيع الشهر ده</span></div>
 </div>
 <div class="stats">
-  <div class="stat"><b><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
+  <div class="stat"><b style="font-size:1.05rem;line-height:1.35"><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
   <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
   <div class="stat"><b><?= money($cost) ?></b><span>إجمالي الشرا</span></div>
 </div>
