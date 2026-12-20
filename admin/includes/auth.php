@@ -20,6 +20,7 @@ function admin_row(): ?array {
 // أقسام لوحة التحكم اللي صاحب المتجر بيحدد عليها صلاحيات كل مدير
 function admin_sections(): array {
   return [
+    'dash'        => 'نظرة عامة (الرئيسية)',
     'orders'      => 'الطلبات',
     'store_sales' => 'مبيعات المتجر',
     'shop_sales'  => 'مبيعات المحل',
@@ -68,6 +69,19 @@ function admin_perm(string $section): ?string {
   if (!is_array($perms)) return null;
   $p = $perms[$section] ?? null;
   return in_array($p, ['view', 'edit'], true) ? (string)$p : null;
+}
+
+// أول صفحة مسموح بيها للمدير — بتستخدم لو مش واخد صلاحية على «نظرة عامة»
+function admin_home_url(): string {
+  if (admin_perm('dash') !== null) return 'index.php';
+  $map = [
+    'orders' => 'orders.php', 'store_sales' => 'sales.php?ch=store', 'shop_sales' => 'sales.php?ch=shop',
+    'ship' => 'sales.php?ch=shop&kind=ship', 'cash' => 'sales.php?ch=shop&kind=cash', 'exp' => 'sales.php?ch=shop&kind=exp',
+    'products' => 'products.php', 'drafts' => 'drafts.php', 'cats' => 'categories.php',
+    'shipfees' => 'shipping.php', 'settings' => 'settings.php',
+  ];
+  foreach ($map as $sec => $url) { if (admin_perm($sec) !== null) return $url; }
+  return '';
 }
 
 function admin_can_edit_here(): bool {

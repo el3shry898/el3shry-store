@@ -1,5 +1,13 @@
 <?php
 $active = 'dash'; $title = 'نظرة عامة';
+require __DIR__ . '/includes/auth.php';
+$a = require_admin();
+// «نظرة عامة» قسم من الأقسام: لو المدير مش واخد صلاحية عليها بيتبعت لأول قسم مسموح ليه
+if (admin_perm('dash') === null) {
+  $home = admin_home_url();
+  if ($home !== '') { header('Location: ' . $home); exit; }
+  admin_forbidden('لسه مفيش صلاحيات', 'صاحب المتجر لسه مدّكش أي صلاحية على لوحة التحكم. كلّمه.');
+}
 require __DIR__ . '/includes/header.php';
 $pdo = db();
 $one = function (string $sql, array $args = []) use ($pdo) {

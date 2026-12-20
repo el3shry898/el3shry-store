@@ -67,7 +67,9 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
 <div class="admin-shell">
   <aside class="admin-side">
     <div class="brand"><img class="logo" src="../img/mark-gold.png?v=2" alt="El3shry Store"><span class="brand-wrap"><span class="owner-name">مهندس محمد العشري</span><span class="brand-name"><span class="bn-g">el3shry</span><span class="bn-w">_store</span></span></span></div>
+    <?php if ($canSee('dash')): ?>
     <a class="<?= $active === 'dash' ? 'active' : '' ?>" href="index.php">نظرة عامة</a>
+    <?php endif; ?>
     <?php if ($canSee('orders')): ?>
     <a class="<?= $active === 'orders' ? 'active' : '' ?>" href="orders.php">الطلبات<?= $newOrders ? ' (' . $newOrders . ')' : '' ?></a>
     <?php endif; ?>
