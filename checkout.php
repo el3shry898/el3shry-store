@@ -27,7 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // إيصال تحويل فودافون كاش
   $rf = $_FILES['receipt'] ?? null;
   $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-  if ($old['pay_method'] === 'vodafone' && !$hasReceipt) $errors[] = L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.');
+  // الإيصال مطلوب في أي حالة فيها تحويل فودافون كاش مقدم: دفع كامل فودافون، أو مقدم شحن مع الدفع عند الاستلام
+  $needsReceipt = ($old['pay_method'] === 'vodafone') || ($deposit > 0);
+  if ($needsReceipt && !$hasReceipt) {
+    $errors[] = ($old['pay_method'] === 'vodafone')
+      ? L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.')
+      : L('ارفع صورة إيصال تحويل مقدم الشحن (' . money($deposit) . ') — الدفع عند الاستلام بيدفع الشحن مقدم على فودافون كاش.', 'Upload the receipt for the shipping deposit (' . money($deposit) . ') — cash on delivery pays the shipping up front by Vodafone Cash.');
+  }
   if ($hasReceipt) {
     if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = L('فشل رفع صورة الإيصال، جرّب تاني.', 'The receipt photo did not upload, try again.');
     elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = L('صورة الإيصال لازم تكون أقل من 6 ميجا.', 'The receipt photo must be under 6 MB.');
@@ -106,7 +112,7 @@ require __DIR__ . '/includes/header.php';
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
       <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('بتدفع مصاريف الشحن مقدم على فودافون كاش ', 'You pay the shipping cost up front by Vodafone Cash ')) ?><?= esc(setting('vodafone')) ?><?= esc(L('، والباقي كاش للمندوب عند التسليم.', ', and the rest in cash to the courier on delivery.')) ?></span></span>
     </label>
-    <label><?= esc(L('صورة إيصال التحويل (مطلوبة لو اخترت فودافون كاش)', 'Transfer receipt photo (required if you chose Vodafone Cash)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو الدفع فودافون كاش، ارفع صورة التحويل عشان نأكد الطلب بسرعة. لو الدفع عند الاستلام مش لازم.', 'With Vodafone Cash, upload the transfer photo so we can confirm the order quickly. With cash on delivery it is not needed.')) ?></span></label>
+    <label><?= esc(L('صورة إيصال التحويل (مطلوبة لو عليك أي تحويل فودافون كاش)', 'Transfer receipt photo (required whenever a Vodafone Cash transfer is due)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو هتحوّل أي مبلغ على فودافون كاش — كامل المبلغ، أو مقدم الشحن لو اخترت الدفع عند الاستلام — لازم ترفع صورة التحويل عشان نأكد الطلب. لو الشحن مجاني ومفيش تحويل، مش مطلوبة.', 'If you transfer anything to Vodafone Cash — the full amount, or the shipping deposit when you choose cash on delivery — the transfer photo is required so we can confirm the order. If shipping is free and nothing is due up front, it is not needed.')) ?></span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
