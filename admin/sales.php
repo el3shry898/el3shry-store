@@ -251,6 +251,43 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $curMonth, $mon
   echo '</form>';
 };
 ?>
+<?php
+// الرصيد المرحّل: صافي كل شهر (بعد المصروفات في المحل) بيتحوّل للشهر اللي بعده، والسالب بيتحوّل بالسالب
+$netByMonth = [];
+try {
+  if (!$isShop) {
+    foreach (db()->query("SELECT DATE_FORMAT(sold_on,'%Y-%m') m, COALESCE(SUM((sell_price-buy_price)*qty),0) net FROM sales WHERE channel='store' GROUP BY 1") as $r) {
+      if (!empty($r['m'])) $netByMonth[(string)$r['m']] = round((float)$r['net'], 2);
+    }
+  } else {
+    foreach (db()->query("SELECT DATE_FORMAT(sold_on,'%Y-%m') m, COALESCE(SUM((sell_price-buy_price)*qty),0) net FROM sales WHERE channel='shop' GROUP BY 1") as $r) {
+      if (!empty($r['m'])) $netByMonth[(string)$r['m']] = round((float)$r['net'], 2);
+    }
+    foreach (db()->query("SELECT DATE_FORMAT(spent_on,'%Y-%m') m, COALESCE(SUM(amount),0) s FROM shop_expenses GROUP BY 1") as $r) {
+      if (!empty($r['m'])) $netByMonth[(string)$r['m']] = round(($netByMonth[(string)$r['m']] ?? 0) - (float)$r['s'], 2);
+    }
+  }
+} catch (Throwable $e) {}
+ksort($netByMonth);
+$carryOpen = 0.0;
+foreach ($netByMonth as $mm => $nv) { if ((string)$mm < $month) $carryOpen += $nv; }
+$carryOpen = round($carryOpen, 2);
+$netThisMonth = round((float)($netByMonth[$month] ?? 0), 2);
+$carryClose = round($carryOpen + $netThisMonth, 2);
+$carryTotal = round(array_sum($netByMonth), 2);
+$carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal, $mLabelMonth, $isShop) {
+  $neg = function ($v) { return $v < 0 ? ' style="color:#c02626"' : ''; };
+  echo '<div class="panel" style="padding:12px 14px;margin:0 0 14px">';
+  echo '<p style="margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem">الرصيد المرحّل — ' . ($isShop ? 'المحل' : 'المتجر') . '</p>';
+  echo '<p class="muted small" style="margin:0 0 10px">صافي كل شهر بيتحوّل للشهر اللي بعده — والشهر اللي بيخسر بيتبعت بالسالب.</p>';
+  echo '<div class="' . ($isShop ? 'shop-row' : 'stats') . '" style="margin:0">';
+  echo '<div class="stat"><b' . $neg($carryOpen) . '>' . money($carryOpen) . '</b><span>رصيد مرحّل من الشهور اللي فاتت</span></div>';
+  echo '<div class="stat"><b' . $neg($netThisMonth) . '>' . money($netThisMonth) . '</b><span>صافي شهر ' . esc($mLabelMonth) . '</span></div>';
+  echo '<div class="stat"><b' . $neg($carryClose) . '>' . money($carryClose) . '</b><span>الرصيد اللي بيتحوّل للشهر اللي جاي</span></div>';
+  echo '<div class="stat"><b' . $neg($carryTotal) . '>' . money($carryTotal) . '</b><span>المتراكم من أول الشهور</span></div>';
+  echo '</div></div>';
+};
+?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
 <?php if (!empty($_GET['expsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حفظ المصروف.</div><?php endif; ?>
@@ -295,6 +332,7 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $curMonth, $mon
     <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
   </div>
 </div>
+<?php $carryBox(); ?>
 <?php else: ?>
 <p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. اختار الشهر من فوق، وكل رقم تحت بيخص الشهر ده لوحده — وتحتهم إجمالي كل الشهور.</p>
 <style>
@@ -333,6 +371,7 @@ $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $curMonth, $mon
     <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
   </div>
 </div>
+<?php $carryBox(); ?>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
   <?php foreach ($KINDS as $k => $lbl): ?>
     <a class="btn<?= $kind === $k ? ' primary' : '' ?>" href="<?= esc($self . '?ch=shop&kind=' . $k) ?>" style="text-decoration:none"><?= esc($lbl) ?></a>
