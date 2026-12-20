@@ -472,7 +472,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
   echo '<div class="panel" style="padding:12px 14px;margin:0 0 14px">';
   echo '<p style="margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem">الرصيد المرحّل — ' . ($isShop ? 'المحل' : 'المتجر') . '</p>';
   echo '<p class="muted small" style="margin:0 0 10px">صافي كل شهر بيتحوّل للشهر اللي بعده — والشهر اللي بيخسر بيتبعت بالسالب.</p>';
-  echo '<div class="stats" style="margin:0">';
+  echo '<div class="' . ($isShop ? 'shop-row' : 'stats') . '" style="margin:0">';
   echo '<div class="stat"><b' . $neg($carryOpen) . '>' . money($carryOpen) . '</b><span>رصيد مرحّل من الشهور اللي فاتت</span></div>';
   echo '<div class="stat"><b' . $neg($netThisMonth) . '>' . money($netThisMonth) . '</b><span>صافي شهر ' . esc($mLabelMonth) . '</span></div>';
   echo '<div class="stat"><b' . $neg($carryClose) . '>' . money($carryClose) . '</b><span>الرصيد اللي بيتحوّل للشهر اللي جاي</span></div>';
@@ -528,66 +528,53 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php else: ?>
 <p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. اختار الشهر من فوق، وكل تاب فيه أرقامه بس — والأرقام العامة (إجمالي المحل وصافي المحل وإجمالي كل الشهور والرصيد المرحّل) في تاب «نظرة عامة».</p>
 <style>
+.shop-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
+.shop-row-label{margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem}
+@media (max-width:820px){.shop-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <?php $monthBar(); ?>
 <?php $tabCurrent = $kind; include __DIR__ . '/includes/shop-tabs.php'; ?>
 
 <?php if ($kind === 'ovw'): ?>
-<div class="panel">
-  <h2>الإكسسوارات — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">أرقام تاب «إكسسوارات» لنفس الشهر.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
-    <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
-    <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
-    <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
-  </div>
+<p class="shop-row-label">الإكسسوارات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
+  <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
 </div>
-<div class="panel">
-  <h2>الصيانة — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">أرقام تاب «صيانة» لنفس الشهر.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
-    <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
-    <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
-    <div class="stat"><b><?= money($profitM) ?></b><span>إجمالي الربح</span></div>
-  </div>
+<p class="shop-row-label">الصيانة — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
+  <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
+  <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
+  <div class="stat"><b><?= money($profitM) ?></b><span>إجمالي الربح</span></div>
 </div>
-<div class="panel">
-  <h2>المصروفات — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">أرقام تاب «المصروفات» لنفس الشهر.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-    <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
-    <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
-    <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
-  </div>
+<p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
+  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
+  <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
 </div>
-<div class="panel">
-  <h2>الشحن — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">أرقام تاب «الشحن» لنفس الشهر.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($rcMonth['amt']) ?></b><span>إجمالي الشحن</span></div>
-    <div class="stat"><b><?= money($rcMonth['cost']) ?></b><span>تكلفة الشحن</span></div>
-    <div class="stat"><b><?= money(round($rcMonth['amt'] - $rcMonth['cost'], 2)) ?></b><span>ربح الشحن</span></div>
-    <div class="stat"><b><?= money($rcMonth['paid']) ?></b><span>المسدد من عمليات الشهر</span></div>
-    <div class="stat"><b<?= $rcDueTotal > 0 ? ' style="color:#c02626"' : '' ?>><?= money($rcDueTotal) ?></b><span>اللي لسه عند الناس (كل الشهور)</span></div>
-  </div>
+<p class="shop-row-label">الشحن — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($rcMonth['amt']) ?></b><span>إجمالي الشحن</span></div>
+  <div class="stat"><b><?= money($rcMonth['cost']) ?></b><span>تكلفة الشحن</span></div>
+  <div class="stat"><b><?= money(round($rcMonth['amt'] - $rcMonth['cost'], 2)) ?></b><span>ربح الشحن</span></div>
+  <div class="stat"><b><?= money($rcMonth['paid']) ?></b><span>المسدد من عمليات الشهر</span></div>
+  <div class="stat"><b<?= $rcDueTotal > 0 ? ' style="color:#c02626"' : '' ?>><?= money($rcDueTotal) ?></b><span>اللي لسه عند الناس (كل الشهور)</span></div>
 </div>
-<div class="panel">
-  <h2>الكاش — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">أرقام تاب «الكاش» لنفس الشهر.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>عمولات الشهر (ربح)</span></div>
-    <div class="stat"><b><?= money($cashW) ?></b><span>رصيد المحفظة</span></div>
-    <div class="stat"><b><?= money($cashC) ?></b><span>النقدي في إيدك</span></div>
-    <div class="stat"><b><?= money($cashTotal) ?></b><span>الإجمالي (محفظة + نقدي)</span></div>
-  </div>
+<p class="shop-row-label">الكاش — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>عمولات الشهر (ربح)</span></div>
+  <div class="stat"><b><?= money($cashW) ?></b><span>رصيد المحفظة</span></div>
+  <div class="stat"><b><?= money($cashC) ?></b><span>النقدي في إيدك</span></div>
+  <div class="stat"><b><?= money($cashTotal) ?></b><span>الإجمالي (محفظة + نقدي)</span></div>
 </div>
-<div class="panel">
-  <h2>إجمالي كل الشهور</h2>
-  <p class="muted small" style="margin:-6px 0 12px">من أول ما بدأت لحد النهارده.</p>
-  <div class="stats" style="margin:0">
+<div class="panel" style="padding:12px 14px">
+  <p class="shop-row-label" style="margin:0 0 8px">إجمالي كل الشهور</p>
+  <div class="shop-row" style="margin:0">
     <div class="stat"><b><?= money($shopTotAll['rev']) ?></b><span>إجمالي المحل</span></div>
     <div class="stat"><b><?= money($profitAll) ?></b><span>إجمالي الربح</span></div>
     <div class="stat"><b><?= money($expAll['s']) ?></b><span>إجمالي المصروفات</span></div>
@@ -597,49 +584,37 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php $carryBox(); ?>
 
 <?php elseif ($kind === 'acc'): ?>
-<div class="panel">
-  <h2>الإكسسوارات — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل الأرقام لشهر <?= esc($mLabelMonth) ?>.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
-    <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
-    <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
-    <div class="stat"><b><?= (int)$acc['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
-  </div>
+<p class="shop-row-label">الإكسسوارات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
+  <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
+  <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
+  <div class="stat"><b><?= (int)$acc['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
 </div>
 
 <?php elseif ($kind === 'fix'): ?>
-<div class="panel">
-  <h2>الصيانة — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل الأرقام لشهر <?= esc($mLabelMonth) ?>.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
-    <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
-    <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
-    <div class="stat"><b><?= (int)$fix['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
-  </div>
+<p class="shop-row-label">الصيانة — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
+  <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
+  <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
+  <div class="stat"><b><?= (int)$fix['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
 </div>
 
 <?php elseif ($kind === 'cash'): ?>
-<div class="panel">
-  <h2>الكاش — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل الأرقام لشهر <?= esc($mLabelMonth) ?>.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= (int)$cashMonth['n'] ?></b><span>عدد العمليات</span></div>
-    <div class="stat"><b><?= money($cashMonth['wd']) ?></b><span>إجمالي المسحوب</span></div>
-    <div class="stat"><b><?= money($cashMonth['dp']) ?></b><span>إجمالي المودع</span></div>
-    <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>إجمالي العمولات (الربح)</span></div>
-  </div>
+<p class="shop-row-label">الكاش — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= (int)$cashMonth['n'] ?></b><span>عدد العمليات</span></div>
+  <div class="stat"><b><?= money($cashMonth['wd']) ?></b><span>إجمالي المسحوب</span></div>
+  <div class="stat"><b><?= money($cashMonth['dp']) ?></b><span>إجمالي المودع</span></div>
+  <div class="stat"><b><?= money($cashMonth['fee']) ?></b><span>إجمالي العمولات (الربح)</span></div>
 </div>
 
 <?php elseif ($kind === 'exp'): ?>
-<div class="panel">
-  <h2>المصروفات — <?= esc($mLabelMonth) ?></h2>
-  <p class="muted small" style="margin:-6px 0 12px">كل الأرقام لشهر <?= esc($mLabelMonth) ?>.</p>
-  <div class="stats" style="margin:0">
-    <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-    <div class="stat"><b><?= count($expRows) ?></b><span>عدد المصروفات</span></div>
-  </div>
+<p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
+<div class="shop-row">
+  <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
+  <div class="stat"><b><?= count($expRows) ?></b><span>عدد المصروفات</span></div>
 </div>
 <?php endif; ?>
 <?php endif; ?>
