@@ -45,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // التأكد من الكميات المتاحة قبل إنشاء الطلب
   if (!$errors) {
     foreach ($cart['items'] as $it) {
+      if (empty($it['id'])) continue;
       $sk = db()->prepare('SELECT stock, name_ar, name_en FROM products WHERE id=?'); $sk->execute([(int)$it['id']]);
       $row0 = $sk->fetch();
       if ($row0 && (int)$row0['stock'] <= 0) { $errors[] = L('المنتج "', 'The product "') . pname($row0) . L('" خلص. شيله من السلة وجرب تاني.', '" is sold out. Remove it from the cart and try again.'); }
@@ -69,11 +70,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     }
     $pdo->prepare('INSERT INTO order_events (order_id,status) VALUES (?,?)')->execute([$oid, 'new']);
-    $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty) VALUES (?,?,?,?,?)');
+    $ins = $pdo->prepare('INSERT INTO order_items (order_id,product_id,name,price,qty,note) VALUES (?,?,?,?,?,?)');
     $dec = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id=?');
     foreach ($cart['items'] as $it) {
-      $ins->execute([$oid, $it['id'], $it['name_ar'], $it['price'], $it['qty']]);
-      $dec->execute([(int)$it['qty'], (int)$it['id']]);
+      $itemNote = null;
+      if (!empty($it['custom'])) {
+        $m = is_array($it['meta'] ?? null) ? $it['meta'] : [];
+        $bits = [];
+        if (!empty($m['mix'])) $bits[] = 'الخلطة: ' . $m['mix'];
+        if (!empty($m['size'])) $bits[] = 'الحجم: ' . $m['size'];
+        $itemNote = $bits ? mb_substr(implode(' — ', $bits), 0, 200) : null;
+      }
+      $ins->execute([$oid, !empty($it['id']) ? (int)$it['id'] : null, $it['name_ar'], $it['price'], $it['qty'], $itemNote]);
+      if (!empty($it['id'])) $dec->execute([(int)$it['qty'], (int)$it['id']]);
     }
     $pdo->commit();
     cart_set([]);

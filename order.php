@@ -54,7 +54,7 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
     <thead><tr><th><?= esc(L('المنتج', 'Product')) ?></th><th><?= esc(L('الكمية', 'Qty')) ?></th><th><?= esc(L('السعر', 'Price')) ?></th></tr></thead>
     <tbody>
       <?php foreach ($items as $it): ?>
-        <tr><td><?= esc(item_name($it)) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+        <tr><td><?= esc(item_name($it)) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
       <?php endforeach; ?>
     </tbody>
   </table>

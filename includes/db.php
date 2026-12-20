@@ -33,6 +33,9 @@ function db(): PDO {
   if (!$pdo->query("SHOW COLUMNS FROM products LIKE 'is_offer'")->fetch()) {
     $pdo->exec("ALTER TABLE products ADD COLUMN is_offer TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active");
   }
+  if (!$pdo->query("SHOW COLUMNS FROM order_items LIKE 'note'")->fetch()) {
+    $pdo->exec("ALTER TABLE order_items ADD COLUMN note VARCHAR(200) NULL");
+  }
   if (!$pdo->query("SHOW COLUMNS FROM orders LIKE 'shipping'")->fetch()) {
     $pdo->exec("ALTER TABLE orders ADD COLUMN shipping DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER total");
   }

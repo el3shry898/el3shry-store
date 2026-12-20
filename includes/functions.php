@@ -73,6 +73,20 @@ function cart_add(int $pid, int $qty = 1, ?float $price = null): void {
   $c[$k] = ['qty' => max(1, (int)($c[$k]['qty'] ?? 0) + $qty), 'price' => (float)$price];
   cart_set($c);
 }
+// سطر مخصص (زي برفان تركيب): مش مربوط بمنتج في المخزن
+function cart_add_custom(string $name, float $price, int $qty, array $meta = []): string {
+  $sig = $name . '|' . number_format($price, 2, '.', '') . '|' . json_encode($meta, JSON_UNESCAPED_UNICODE);
+  $k = 'c|' . substr(sha1($sig), 0, 12);
+  $c = cart();
+  $c[$k] = [
+    'qty' => max(1, (int)($c[$k]['qty'] ?? 0) + max(1, $qty)),
+    'price' => (float)$price,
+    'name' => $name,
+    'meta' => $meta,
+  ];
+  cart_set($c);
+  return $k;
+}
 function cart_remove(string $key): void { $c = cart(); unset($c[$key]); cart_set($c); }
 function cart_set_qty(string $key, int $qty): void {
   $c = cart();
@@ -91,6 +105,15 @@ function cart_items(): array {
   $byId = []; foreach ($rows as $r) $byId[(int)$r['id']] = $r;
   $items = []; $total = 0;
   foreach ($c as $k => $l) {
+    if (strpos($k, 'c|') === 0) {
+      $qty = (int)($l['qty'] ?? 1);
+      $price = (float)($l['price'] ?? 0);
+      $line = $price * $qty; $total += $line;
+      $items[] = ['id' => 0, 'name_ar' => (string)($l['name'] ?? ''), 'price' => $price, 'qty' => $qty,
+        'line' => $line, 'key' => $k, 'image' => null, 'is_active' => 1, 'is_offer' => 0,
+        'offer_price' => null, 'old_price' => null, 'custom' => 1, 'meta' => ($l['meta'] ?? [])];
+      continue;
+    }
     $pid = (int)explode('|', $k)[0];
     if (!isset($byId[$pid]) || !$byId[$pid]['is_active']) continue;
     $r = $byId[$pid];

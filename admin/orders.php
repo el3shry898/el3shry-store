@@ -130,7 +130,7 @@ require __DIR__ . '/includes/header.php';
 
 if ($order):
   $waLines = ['طلب جديد رقم ' . $order['code']];
-  foreach ($items as $it) $waLines[] = '- ' . $it['name'] . ' × ' . (int)$it['qty'] . ' = ' . money($it['price'] * $it['qty']);
+  foreach ($items as $it) $waLines[] = '- ' . $it['name'] . (!empty($it['note']) ? ' (' . $it['note'] . ')' : '') . ' × ' . (int)$it['qty'] . ' = ' . money($it['price'] * $it['qty']);
   $waLines[] = 'المنتجات: ' . money($order['total'] - (float)$order['shipping']);
   $waLines[] = 'الشحن: ' . ((float)$order['shipping'] > 0 ? money($order['shipping']) : 'مجاني');
   $waLines[] = 'الإجمالي: ' . money($order['total']);
@@ -220,7 +220,7 @@ if ($order):
       <thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
       <tbody>
         <?php foreach ($items as $it): ?>
-          <tr><td><?= esc($it['name']) ?></td><td><?= money($it['price']) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+          <tr><td><?= esc($it['name']) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= money($it['price']) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
         <?php endforeach; ?>
       </tbody>
     </table>

@@ -32,7 +32,15 @@ $cart = cart_items();
     <tbody>
     <?php foreach ($cart['items'] as $it): ?>
       <tr>
-        <td><a class="ulink" href="product.php?id=<?= (int)$it['id'] ?>"><?= esc($it['name_ar']) ?></a></td>
+        <td>
+          <?php if (!empty($it['custom'])): ?>
+            <b><?= esc($it['name_ar']) ?></b>
+            <?php $mm = is_array($it['meta'] ?? null) ? $it['meta'] : []; $bits = []; if (!empty($mm['mix'])) $bits[] = 'الخلطة: ' . $mm['mix']; if (!empty($mm['size'])) $bits[] = 'الحجم: ' . $mm['size']; ?>
+            <?php if ($bits): ?><div class="muted small"><?= esc(implode(' — ', $bits)) ?></div><?php endif; ?>
+          <?php else: ?>
+            <a class="ulink" href="product.php?id=<?= (int)$it['id'] ?>"><?= esc($it['name_ar']) ?></a>
+          <?php endif; ?>
+        </td>
         <td><?= money($it['price']) ?></td>
         <td>
           <form method="post" class="inline">
