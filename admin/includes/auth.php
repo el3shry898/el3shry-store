@@ -176,7 +176,8 @@ function mask_phone(string $p): string {
   if ($p === '') return '';
   $d = preg_replace('/\D/', '', $p);
   if (strlen($d) < 7) return str_repeat('*', max(3, strlen($d)));
-  return substr($d, 0, 3) . str_repeat('*', max(3, strlen($d) - 6)) . substr($d, -3);
+  // عزل اتجاه LTR عشان الرقم المقصوص يظهر صح جوه نص عربي
+  return "\u{2066}" . substr($d, 0, 3) . str_repeat('*', max(3, strlen($d) - 6)) . substr($d, -3) . "\u{2069}";
 }
 
 function mask_address(string $a): string {
