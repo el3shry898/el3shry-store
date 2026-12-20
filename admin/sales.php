@@ -12,6 +12,7 @@ $errors = [];
 $self = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'sales.php'));
 $KINDS = ['acc' => 'إكسسوارات', 'fix' => 'صيانة', 'exp' => 'المصروفات'];
 
+
 try {
   db()->exec("CREATE TABLE IF NOT EXISTS sales (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -40,7 +41,33 @@ try {
     INDEX (spent_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 } catch (Throwable $e) {}
 
-$back = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '');
+// الشهور: كل شهر ليه أرقامه، والافتراضي الشهر الحالي
+$curMonth = date('Y-m');
+$month = (string)($_GET['m'] ?? $curMonth);
+if (!preg_match('/^\d{4}-\d{2}$/', $month)) $month = $curMonth;
+$mStart = $month . '-01';
+$mEnd = date('Y-m-t', strtotime($mStart));
+$AR_MONTHS = [1 => 'يناير', 2 => 'فبراير', 3 => 'مارس', 4 => 'أبريل', 5 => 'مايو', 6 => 'يونيو', 7 => 'يوليو', 8 => 'أغسطس', 9 => 'سبتمبر', 10 => 'أكتوبر', 11 => 'نوفمبر', 12 => 'ديسمبر'];
+$mLabel = function (string $m) use ($AR_MONTHS): string {
+  $parts = explode('-', $m);
+  $mo = (int)($parts[1] ?? 1);
+  return ($AR_MONTHS[$mo] ?? $m) . ' ' . ($parts[0] ?? '');
+};
+$months = [];
+try {
+  foreach (db()->query("SELECT DISTINCT DATE_FORMAT(sold_on,'%Y-%m') m FROM sales") as $r) { if (!empty($r['m'])) $months[(string)$r['m']] = true; }
+  foreach (db()->query("SELECT DISTINCT DATE_FORMAT(spent_on,'%Y-%m') m FROM shop_expenses") as $r) { if (!empty($r['m'])) $months[(string)$r['m']] = true; }
+} catch (Throwable $e) {}
+$months[$curMonth] = true; $months[$month] = true;
+$months = array_keys($months);
+rsort($months);
+$mLabelMonth = $mLabel($month);
+$prevM = date('Y-m', strtotime($mStart . ' -1 month'));
+$nextM = date('Y-m', strtotime($mStart . ' +1 month'));
+if ($nextM > $curMonth) $nextM = '';
+$formDay = ($month === $curMonth) ? date('Y-m-d') : $mStart;
+
+$back = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '') . '&m=' . $month;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   csrf_check();
@@ -68,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare('UPDATE sales SET kind=?, product_id=?, name=?, buy_price=?, sell_price=?, qty=?, sold_on=?, customer=?, note=? WHERE id=? AND channel=?')
           ->execute([$postKind, $pid ?: null, $name, $buy, $sell, $qty, $day, ($cust !== '' ? $cust : null), ($note !== '' ? $note : null), $id, $ch]);
       }
-      header('Location: ' . $back . '&saved=1'); exit;
+      header('Location: ' . $self . '?ch=' . $ch . ($isShop ? '&kind=' . $postKind : '') . '&m=' . substr($day, 0, 7) . '&saved=1'); exit;
     }
   }
   if ($action === 'del') {
@@ -96,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare('UPDATE shop_expenses SET title=?, amount=?, spent_on=?, note=? WHERE id=?')
           ->execute([$etitle, $eamount, $eday, ($enote !== '' ? $enote : null), $eid]);
       }
-      header('Location: ' . $back . '&expsaved=1'); exit;
+      header('Location: ' . $self . '?ch=' . $ch . '&kind=exp&m=' . substr($eday, 0, 7) . '&expsaved=1'); exit;
     }
   }
 }
@@ -117,15 +144,16 @@ $one = function (string $sql, array $args = []) {
 $sum = function (string $extraSql, array $args) use ($one) {
   return $one('SELECT COUNT(*) n, COALESCE(SUM(qty),0) q, COALESCE(SUM(sell_price*qty),0) rev, COALESCE(SUM(buy_price*qty),0) cost FROM sales WHERE ' . $extraSql, $args);
 };
-$MONTH = " AND YEAR(sold_on)=YEAR(CURDATE()) AND MONTH(sold_on)=MONTH(CURDATE())";
+$MW = ' AND sold_on BETWEEN ? AND ?';
+$mArgs = [$mStart, $mEnd];
 
 if (!$isShop) {
   $tot = $sum('channel=?', ['store']);
-  $mon = $sum('channel=?' . $MONTH, ['store']);
-  $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? GROUP BY name ORDER BY q DESC LIMIT 1', ['store']);
-  $rows = db()->prepare('SELECT * FROM sales WHERE channel=? ORDER BY sold_on DESC, id DESC LIMIT 300');
-  $rows->execute(['store']); $rows = $rows->fetchAll();
-  $kTot = $tot;
+  $mon = $sum('channel=?' . $MW, array_merge(['store'], $mArgs));
+  $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND sold_on BETWEEN ? AND ? GROUP BY name ORDER BY q DESC LIMIT 1', array_merge(['store'], $mArgs));
+  $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND sold_on BETWEEN ? AND ? ORDER BY sold_on DESC, id DESC LIMIT 300');
+  $rows->execute(array_merge(['store'], $mArgs)); $rows = $rows->fetchAll();
+  $kTot = $mon;
   $prods = db()->query('SELECT p.id, p.name_ar, p.sku, p.price,
     (SELECT d.source_price FROM product_drafts d WHERE d.product_id=p.id AND d.source_price IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS buy
     FROM products p ORDER BY p.id DESC')->fetchAll();
@@ -139,30 +167,33 @@ if (!$isShop) {
     $knownJs[$key] = [(float)$k['buy_price'], (float)$k['sell_price']];
   }
 } else {
-  $acc = $sum('channel=? AND kind=?', ['shop', 'acc']);
-  $fix = $sum('channel=? AND kind=?', ['shop', 'fix']);
-  $accM = $sum('channel=? AND kind=?' . $MONTH, ['shop', 'acc']);
-  $fixM = $sum('channel=? AND kind=?' . $MONTH, ['shop', 'fix']);
-  $shopAll = $sum('channel=?', ['shop']);
-  $exp = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses');
-  $expM = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses WHERE YEAR(spent_on)=YEAR(CURDATE()) AND MONTH(spent_on)=MONTH(CURDATE())');
-  $expRows = db()->query('SELECT * FROM shop_expenses ORDER BY spent_on DESC, id DESC LIMIT 300')->fetchAll();
+  $acc = $sum('channel=? AND kind=?' . $MW, array_merge(['shop', 'acc'], $mArgs));
+  $fix = $sum('channel=? AND kind=?' . $MW, array_merge(['shop', 'fix'], $mArgs));
+  $shopAll = $sum('channel=?' . $MW, array_merge(['shop'], $mArgs));
+  $exp = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses WHERE spent_on BETWEEN ? AND ?', $mArgs);
+  $expRows = db()->prepare('SELECT * FROM shop_expenses WHERE spent_on BETWEEN ? AND ? ORDER BY spent_on DESC, id DESC LIMIT 300');
+  $expRows->execute($mArgs); $expRows = $expRows->fetchAll();
+  // إجمالي كل الشهور
+  $accAll = $sum('channel=? AND kind=?', ['shop', 'acc']);
+  $fixAll = $sum('channel=? AND kind=?', ['shop', 'fix']);
+  $shopTotAll = $sum('channel=?', ['shop']);
+  $expAll = $one('SELECT COALESCE(SUM(amount),0) s FROM shop_expenses');
   $expEdit = null;
   $expEditId = (int)($_GET['expedit'] ?? 0);
   if ($expEditId) {
     $stE = db()->prepare('SELECT * FROM shop_expenses WHERE id=?'); $stE->execute([$expEditId]);
     $expEdit = $stE->fetch() ?: null;
   }
-  $profitAll = round((float)$shopAll['rev'] - (float)$shopAll['cost'], 2);
-  $profitM = round(((float)$accM['rev'] - (float)$accM['cost']) + ((float)$fixM['rev'] - (float)$fixM['cost']), 2);
-  $netAll = round($profitAll - (float)$exp['s'], 2);
-  $netM = round($profitM - (float)$expM['s'], 2);
+  $profitM = round(((float)$acc['rev'] - (float)$acc['cost']) + ((float)$fix['rev'] - (float)$fix['cost']), 2);
+  $netM = round($profitM - (float)$exp['s'], 2);
+  $profitAll = round((float)$shopTotAll['rev'] - (float)$shopTotAll['cost'], 2);
+  $netAll = round($profitAll - (float)$expAll['s'], 2);
   $kTot = $kind === 'fix' ? $fix : $acc;
   $best = null; $rows = []; $prods = []; $known = []; $knownJs = [];
   if ($kind !== 'exp') {
-    $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? GROUP BY name ORDER BY q DESC LIMIT 1', ['shop', $kind]);
-    $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? ORDER BY sold_on DESC, id DESC LIMIT 300');
-    $rows->execute(['shop', $kind]); $rows = $rows->fetchAll();
+    $best = $one('SELECT name, SUM(qty) q FROM sales WHERE channel=? AND kind=? AND sold_on BETWEEN ? AND ? GROUP BY name ORDER BY q DESC LIMIT 1', array_merge(['shop', $kind], $mArgs));
+    $rows = db()->prepare('SELECT * FROM sales WHERE channel=? AND kind=? AND sold_on BETWEEN ? AND ? ORDER BY sold_on DESC, id DESC LIMIT 300');
+    $rows->execute(array_merge(['shop', $kind], $mArgs)); $rows = $rows->fetchAll();
   }
   $kn = db()->prepare('SELECT name, buy_price, sell_price FROM sales WHERE channel=? ORDER BY id DESC LIMIT 400');
   $kn->execute(['shop']);
@@ -183,54 +214,101 @@ if (!$isShop) {
     }
   } catch (Throwable $e) {}
 }
+
+$monthBar = function () use ($self, $ch, $kind, $isShop, $month, $months, $mLabel, $prevM, $nextM) {
+  $base = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '');
+  echo '<form method="get" class="month-bar">';
+  echo '<input type="hidden" name="ch" value="' . esc($ch) . '">';
+  if ($isShop) echo '<input type="hidden" name="kind" value="' . esc($kind) . '">';
+  echo '<label>الشهر<select name="m" onchange="this.form.submit()">';
+  foreach ($months as $mm) {
+    echo '<option value="' . esc($mm) . '"' . ($mm === $month ? ' selected' : '') . '>' . esc($mLabel($mm)) . '</option>';
+  }
+  echo '</select></label>';
+  echo '<div class="month-nav">';
+  if ($prevM !== '') echo '<a class="btn" href="' . esc($base . '&m=' . $prevM) . '">← الشهر اللي فات</a>';
+  if ($nextM !== '') echo '<a class="btn" href="' . esc($base . '&m=' . $nextM) . '">الشهر اللي جاي →</a>';
+  echo '</div>';
+  echo '</form>';
+};
 ?>
 <?php if (!empty($_GET['saved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحفظ.</div><?php endif; ?>
 <?php if (!empty($_GET['deleted'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم الحذف.</div><?php endif; ?>
 <?php if (!empty($_GET['expsaved'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حفظ المصروف.</div><?php endif; ?>
 <?php if (!empty($_GET['expdel'])): ?><div class="alert" style="background:#eef8ee;border-color:#cfe8cf;color:#1d6b1d">تم حذف المصروف.</div><?php endif; ?>
 <?php foreach ($errors as $er): ?><div class="alert"><?= esc($er) ?></div><?php endforeach; ?>
+<style>
+.month-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 14px}
+.month-bar label{display:flex;align-items:center;gap:8px;font-weight:700;flex:1 1 220px;min-width:0}
+.month-bar select{flex:1 1 auto;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+.month-bar .month-nav{display:flex;gap:8px;flex:0 0 auto}
+.month-bar .btn{white-space:nowrap;text-decoration:none;line-height:1.6}
+@media (max-width:640px){
+  .month-bar{flex-direction:column;align-items:stretch;padding:12px}
+  .month-bar label{flex:1 1 auto;flex-direction:column;align-items:stretch;gap:6px}
+  .month-bar .month-nav{display:flex}
+  .month-bar .month-nav .btn{flex:1 1 0;text-align:center;padding:10px 8px;font-size:.9rem}
+}
+</style>
 
 <?php if (!$isShop): ?>
 <p class="muted small">كل بيعة في المتجر (الموقع) بتتسجل هنا لوحدها. الأرقام دي مش بتختلط بمبيعات المحل ومش بتلمس مخزون الموقع.</p>
+<?php $monthBar(); ?>
 <div class="stats">
-  <div class="stat"><b><?= money($tot['rev']) ?></b><span>إجمالي البيع</span></div>
-  <div class="stat"><b><?= money((float)$tot['rev'] - (float)$tot['cost']) ?></b><span>إجمالي الربح</span></div>
-  <div class="stat"><b><?= money((float)$mon['rev'] - (float)$mon['cost']) ?></b><span>ربح الشهر ده</span></div>
-  <div class="stat"><b><?= (int)$tot['q'] ?></b><span>عدد القطع المباعة</span></div>
-  <div class="stat"><b><?= money($mon['rev']) ?></b><span>بيع الشهر ده</span></div>
-</div>
-<div class="stats">
+  <div class="stat"><b><?= money($mon['rev']) ?></b><span>بيع الشهر</span></div>
+  <div class="stat"><b><?= money($mon['cost']) ?></b><span>شرا الشهر</span></div>
+  <div class="stat"><b><?= money((float)$mon['rev'] - (float)$mon['cost']) ?></b><span>ربح الشهر</span></div>
+  <div class="stat"><b><?= (int)$mon['q'] ?></b><span>قطع اتباعت</span></div>
+  <div class="stat"><b><?= (int)$mon['n'] ?></b><span>عمليات بيع</span></div>
   <div class="stat"><b style="font-size:1.05rem;line-height:1.35"><?= $best ? esc($best['name']) : '—' ?></b><span>أكتر منتج بيتبيع<?= $best ? ' (' . (int)$best['q'] . ' قطعة)' : '' ?></span></div>
-  <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
-  <div class="stat"><b><?= money($tot['cost']) ?></b><span>إجمالي الشرا</span></div>
+</div>
+<div class="panel" style="padding:12px 14px">
+  <p style="margin:0 0 8px;font-weight:700;color:#8a6a12;font-size:.9rem">إجمالي كل الشهور</p>
+  <div class="stats" style="margin:0">
+    <div class="stat"><b><?= money($tot['rev']) ?></b><span>إجمالي البيع</span></div>
+    <div class="stat"><b><?= money($tot['cost']) ?></b><span>إجمالي الشرا</span></div>
+    <div class="stat"><b><?= money((float)$tot['rev'] - (float)$tot['cost']) ?></b><span>إجمالي الربح</span></div>
+    <div class="stat"><b><?= (int)$tot['q'] ?></b><span>عدد القطع المباعة</span></div>
+    <div class="stat"><b><?= (int)$tot['n'] ?></b><span>عدد عمليات البيع</span></div>
+  </div>
 </div>
 <?php else: ?>
-<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. الإكسسوارات والصيانة كل واحد ليه بيعاته وأرقامه، وتحتهم إجمالي المحل، وصافي المحل = الربح ناقص المصروفات (لو المصروفات أكتر من الربح بيظهر بالسالب وباللون الأحمر).</p>
+<p class="muted small">مبيعات المحل منفصلة تمامًا عن المتجر. اختار الشهر من فوق، وكل رقم تحت بيخص الشهر ده لوحده — وتحتهم إجمالي كل الشهور.</p>
 <style>
 .shop-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .shop-row-label{margin:0 0 6px;font-weight:700;color:#8a6a12;font-size:.9rem}
 @media (max-width:820px){.shop-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<p class="shop-row-label">الإكسسوارات</p>
+<?php $monthBar(); ?>
+<p class="shop-row-label">الإكسسوارات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($acc['rev']) ?></b><span>إجمالي الإكسسوارات</span></div>
   <div class="stat"><b><?= money($acc['cost']) ?></b><span>إجمالي شراء الإكسسوارات</span></div>
   <div class="stat"><b><?= money((float)$acc['rev'] - (float)$acc['cost']) ?></b><span>ربح الإكسسوارات</span></div>
   <div class="stat"><b><?= money($shopAll['rev']) ?></b><span>إجمالي المحل</span></div>
 </div>
-<p class="shop-row-label">الصيانة</p>
+<p class="shop-row-label">الصيانة — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($fix['rev']) ?></b><span>إجمالي الصيانة</span></div>
   <div class="stat"><b><?= money($fix['cost']) ?></b><span>إجمالي شراء الصيانة</span></div>
   <div class="stat"><b><?= money((float)$fix['rev'] - (float)$fix['cost']) ?></b><span>ربح الصيانة</span></div>
-  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>إجمالي الربح</span></div>
+  <div class="stat"><b><?= money($profitM) ?></b><span>إجمالي الربح</span></div>
 </div>
-<p class="shop-row-label">المصروفات</p>
+<p class="shop-row-label">المصروفات — <?= esc($mLabelMonth) ?></p>
 <div class="shop-row">
   <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-  <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
-  <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل بعد المصروفات</span></div>
-  <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل الشهر ده</span></div>
+  <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل بعد المصروفات</span></div>
+  <div class="stat"><b><?= money((float)$shopAll['rev'] - (float)$shopAll['cost']) ?></b><span>ربح الشهر قبل المصروفات</span></div>
+  <div class="stat"><b><?= (int)$shopAll['q'] ?></b><span>قطع اتباعت في الشهر</span></div>
+</div>
+<div class="panel" style="padding:12px 14px">
+  <p class="shop-row-label" style="margin:0 0 8px">إجمالي كل الشهور</p>
+  <div class="shop-row" style="margin:0">
+    <div class="stat"><b><?= money($shopTotAll['rev']) ?></b><span>إجمالي المحل</span></div>
+    <div class="stat"><b><?= money($profitAll) ?></b><span>إجمالي الربح</span></div>
+    <div class="stat"><b><?= money($expAll['s']) ?></b><span>إجمالي المصروفات</span></div>
+    <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل</span></div>
+  </div>
 </div>
 <div class="pf-tabs" role="tablist" style="display:flex;gap:8px;margin:0 0 16px">
   <?php foreach ($KINDS as $k => $lbl): ?>
@@ -263,7 +341,7 @@ if (!$isShop) {
     <label>سعر الشرا (ج.م)<input type="number" step="0.01" min="0" name="buy_price" id="pf-buy" value="<?= esc($edit['buy_price'] ?? '') ?>" placeholder="0"></label>
     <label>سعر البيع (ج.م)<input type="number" step="0.01" min="0" name="sell_price" id="pf-sell" value="<?= esc($edit['sell_price'] ?? '') ?>" required placeholder="0"></label>
     <label>الكمية<input type="number" min="1" name="qty" value="<?= (int)($edit['qty'] ?? 1) ?>"></label>
-    <label>التاريخ<input type="date" name="sold_on" value="<?= esc($edit['sold_on'] ?? date('Y-m-d')) ?>"></label>
+    <label>التاريخ<input type="date" name="sold_on" value="<?= esc($edit['sold_on'] ?? $formDay) ?>"></label>
     <label>اسم العميل (اختياري)<input name="customer" value="<?= esc($edit['customer'] ?? '') ?>"></label>
     <label>ملاحظة (اختياري)<input name="note" value="<?= esc($edit['note'] ?? '') ?>"></label>
     <div style="display:flex;align-items:end;gap:8px">
@@ -274,7 +352,7 @@ if (!$isShop) {
 </div>
 
 <div class="panel">
-  <h2>البيعات<?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?> (<?= count($rows) ?>)</h2>
+  <h2>البيعات<?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?> — <?= esc($mLabelMonth) ?> (<?= count($rows) ?>)</h2>
   <?php if (!$rows): ?>
     <p class="muted">لسه مفيش بيعات متسجلة هنا.</p>
   <?php else: ?>
@@ -310,21 +388,15 @@ if (!$isShop) {
 
 <?php if ($isShop && $kind === 'exp'): ?>
 <div class="panel">
-  <h2>المصروفات (<?= count($expRows) ?>)</h2>
-  <p class="muted small" style="margin:-6px 0 12px">اكتب مصاريف المحل: إيجار، كهربا، قطع غيار، أي حاجة بتدفعها. إجمالي المصروفات وصافي المحل فوق بيتحسبوا منها على طول.</p>
-  <div class="shop-row">
-    <div class="stat"><b><?= money($exp['s']) ?></b><span>إجمالي المصروفات</span></div>
-    <div class="stat"><b><?= money($expM['s']) ?></b><span>مصروفات الشهر ده</span></div>
-    <div class="stat"><b<?= $netAll < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netAll) ?></b><span>صافي المحل بعد المصروفات</span></div>
-    <div class="stat"><b<?= $netM < 0 ? ' style="color:#c02626"' : '' ?>><?= money($netM) ?></b><span>صافي المحل الشهر ده</span></div>
-  </div>
+  <h2>المصروفات — <?= esc($mLabelMonth) ?> (<?= count($expRows) ?>)</h2>
+  <p class="muted small" style="margin:-6px 0 12px">مصاريف الشهر المختار: إيجار، كهربا، قطع غيار، أي حاجة بتدفعها. الإجمالي وصافي المحل فوق بيتحسبوا من الشهر ده.</p>
   <form method="post" class="form-grid">
     <input type="hidden" name="csrf" value="<?= csrf() ?>">
     <input type="hidden" name="action" value="<?= $expEdit ? 'exp_save' : 'exp_add' ?>">
     <?php if ($expEdit): ?><input type="hidden" name="id" value="<?= (int)$expEdit['id'] ?>"><?php endif; ?>
     <label>المصروف<input name="title" value="<?= esc($expEdit['title'] ?? '') ?>" required placeholder="مثال: إيجار المحل"></label>
     <label>المبلغ (ج.م)<input type="number" step="0.01" min="0" name="amount" value="<?= esc($expEdit['amount'] ?? '') ?>" required placeholder="0"></label>
-    <label>التاريخ<input type="date" name="spent_on" value="<?= esc($expEdit['spent_on'] ?? date('Y-m-d')) ?>"></label>
+    <label>التاريخ<input type="date" name="spent_on" value="<?= esc($expEdit['spent_on'] ?? $formDay) ?>"></label>
     <label>ملاحظة (اختياري)<input name="note" value="<?= esc($expEdit['note'] ?? '') ?>"></label>
     <div style="display:flex;align-items:end;gap:8px">
       <button class="btn primary"><?= $expEdit ? 'حفظ التعديل' : 'إضافة المصروف' ?></button>
@@ -354,6 +426,7 @@ if (!$isShop) {
     <?php endforeach; ?>
     </tbody>
   </table>
+  <p class="muted small">إجمالي مصروفات <?= esc($mLabelMonth) ?>: <b><?= money($exp['s']) ?></b></p>
   <?php endif; ?>
 </div>
 <?php endif; ?>
