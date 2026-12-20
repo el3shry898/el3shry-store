@@ -125,7 +125,8 @@ function db(): PDO {
     "ALTER TABLE return_requests ADD COLUMN resubmit_count INT NOT NULL DEFAULT 0",
     "ALTER TABLE order_items ADD COLUMN price_pending TINYINT(1) NOT NULL DEFAULT 0",
     "ALTER TABLE orders ADD COLUMN price_pending TINYINT(1) NOT NULL DEFAULT 0",
-    "ALTER TABLE orders ADD COLUMN priced_at DATETIME NULL"
+    "ALTER TABLE orders ADD COLUMN priced_at DATETIME NULL",
+    "ALTER TABLE orders ADD COLUMN refused TINYINT(1) NOT NULL DEFAULT 0"
   ] as $q) { try { $pdo->exec($q); } catch (Throwable $e) {} }
   $pdo->exec("UPDATE return_requests SET status='review' WHERE status IN ('new','')");
   $pdo->exec("UPDATE return_requests SET status='sent' WHERE status='done'");

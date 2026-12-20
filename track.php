@@ -42,20 +42,26 @@ function track_fill(array $o, bool $masked): array {
   return [$it->fetchAll(), $ev];
 }
 
-// إلغاء الطلب من العميل — مسموح بس بكود الطلب + رقم الموبايل، ووهو قيد التنفيذ
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
+// إلغاء أو رفض الطلب من العميل — بكود الطلب + رقم الموبايل بس
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['cancel', 'refuse'], true)) {
   csrf_check();
+  $act = (string)$_POST['action'];
   $st = db()->prepare('SELECT * FROM orders WHERE code=?'); $st->execute([$code]);
   $c = $st->fetch();
   if (!$c || norm_phone($c['phone']) !== norm_phone($phone)) {
     $err = L('مفيش طلب بالكود والرقم دول.', 'No order matches that code and phone number.');
-  } elseif ($c['status'] !== 'processing') {
-    $err = L('مينفعش تلغي الطلب دلوقتي — حالته اتغيرت لـ "', 'You cannot cancel this order now — its status changed to "') . slabel($c['status']) . L('". كلّمنا على واتساب لو محتاج مساعدة.', '". Message us on WhatsApp if you need help.');
+  } elseif (!in_array($c['status'], ['new', 'processing'], true)) {
+    $err = L('مينفعش تغيّر الطلب دلوقتي — حالته اتغيرت لـ "', 'You cannot change this order now — its status changed to "') . slabel($c['status']) . L('". كلّمنا على واتساب لو محتاج مساعدة.', '". Message us on WhatsApp if you need help.');
+    $order = $c;
+    list($items, $events) = track_fill($c, false);
+  } elseif ($act === 'refuse' && (int)($c['price_pending'] ?? 0) === 1) {
+    $err = L('السعر لسه ماتحددش — تقدر تلغي الطلب دلوقتي، وبعد ما يوصلك السعر تقدر ترفضه.', 'The price has not been set yet — you can cancel now, and refuse once the price arrives.');
     $order = $c;
     list($items, $events) = track_fill($c, false);
   } else {
+    if ($act === 'refuse') { db()->prepare('UPDATE orders SET refused=1 WHERE id=?')->execute([(int)$c['id']]); }
     order_set_status((int)$c['id'], 'cancelled');
-    header('Location: track.php?code=' . urlencode($code) . '&phone=' . urlencode($phone) . '&cancelled=1'); exit;
+    header('Location: track.php?code=' . urlencode($code) . '&phone=' . urlencode($phone) . ($act === 'refuse' ? '&refused=1' : '&cancelled=1')); exit;
   }
 }
 
@@ -137,7 +143,11 @@ require __DIR__ . '/includes/header.php';
     </div>
     <p class="muted small" style="margin:12px 0 0"><?= esc(L('لو الطلب مش موجود هنا، جرّب رقم موبايل تاني أو اكتب كود الطلب لوحده.', 'If your order is not here, try another phone number or enter the order code on its own.')) ?></p>
   </div>
-<?php elseif ($order): $cur = $order['status']; ?>
+<?php elseif ($order): $cur = $order['status'];
+  $pendingPrice = (int)($order['price_pending'] ?? 0);
+  $wasPriced = !empty($order['priced_at']);
+  $wasRefused = !empty($order['refused']);
+?>
   <?php if ($err): ?><div class="alert"><?= esc($err) ?></div><?php endif; ?>
   <div class="panel">
     <p class="muted small" style="margin:0 0 6px"><?= esc(L('حالة الطلب','Order status')) ?></p>
@@ -163,7 +173,17 @@ require __DIR__ . '/includes/header.php';
       </div>
     <?php else: ?>
       <p style="margin:12px 0 0"><a class="btn sm" href="exchange.php?ident=<?= urlencode($order['code']) ?>"><?= esc(L('استبدال قطعة من الطلب','Exchange an item from this order')) ?></a> <span class="muted small"><?= esc(L('لو القطعة فيها مشكلة، ابدأ طلب استبدال من هنا.', 'If something is wrong with an item, start an exchange from here.')) ?></span></p>
-      <?php if ($cur === 'processing'): ?>
+      <?php if (in_array($cur, ['new', 'processing'], true)): ?>
+        <?php if ($wasPriced && !$pendingPrice): ?>
+          <form method="post" class="cancel-form" onsubmit="return confirm('<?= esc(L('متأكد إنك عايز ترفض الطلب؟ السعر مش عاجبك؟', 'Are you sure you want to refuse the order?')) ?>')">
+            <input type="hidden" name="csrf" value="<?= csrf() ?>">
+            <input type="hidden" name="action" value="refuse">
+            <input type="hidden" name="code" value="<?= esc($order['code']) ?>">
+            <input type="hidden" name="phone" value="<?= esc($order['phone']) ?>">
+            <button class="btn sm danger"><?= esc(L('ارفض الطلب','Refuse the order')) ?></button>
+          </form>
+          <p class="muted small" style="margin:8px 0 0"><?= esc(L('لو السعر مش عاجبك، ارفض الطلب وهيتلغي ومش هتدفع أي حاجة.', 'If the price does not suit you, refuse the order: it gets cancelled and you pay nothing.')) ?></p>
+        <?php endif; ?>
         <form method="post" class="cancel-form" onsubmit="return confirm('<?= esc(L('متأكد إنك عايز تلغي الطلب؟', 'Are you sure you want to cancel the order?')) ?>')">
           <input type="hidden" name="csrf" value="<?= csrf() ?>">
           <input type="hidden" name="action" value="cancel">
@@ -171,13 +191,13 @@ require __DIR__ . '/includes/header.php';
           <input type="hidden" name="phone" value="<?= esc($order['phone']) ?>">
           <button class="btn sm danger"><?= esc(L('إلغاء الطلب','Cancel order')) ?></button>
         </form>
-        <p class="muted small" style="margin:8px 0 0"><?= esc(L('تقدر تلغي الطلب طول ما هو قيد التنفيذ. بعد الشحن مينفعش يتلغي.', 'You can cancel while the order is being prepared. Once shipped it cannot be cancelled.')) ?></p>
+        <p class="muted small" style="margin:8px 0 0"><?= esc(L('تقدر تلغي الطلب طول ما هو مستني التسعير أو قيد التنفيذ. بعد الشحن مينفعش يتلغي.', 'You can cancel while it is waiting for a price or being prepared. Once shipped it cannot be cancelled.')) ?></p>
       <?php endif; ?>
     <?php endif; ?>
   </div>
   <?php if ($cancelled || $cur === 'cancelled'): ?>
     <div class="note-box" style="background:#f7f7f7">
-      <b><?= esc(L('الطلب ملغي','Order cancelled')) ?></b>
+      <b><?= esc(($wasRefused || !empty($_GET['refused'])) ? L('الطلب اتلغى — رفضت السعر','Order cancelled — you refused the price') : L('الطلب ملغي','Order cancelled')) ?></b>
       <p style="margin:6px 0 0"><?= esc(L('تم إلغاء الطلب', 'Order')) ?> <?= esc($order['code']) ?> <?= esc(L('ومش هيتشحن. لو حبيت تطلب تاني، المنتجات موجودة على الموقع.', 'is cancelled and will not ship. If you want it again, the products are still on the site.')) ?></p>
       <p style="margin:8px 0 0"><a class="btn sm" href="index.php"><?= esc(t('continue')) ?></a></p>
     </div>
@@ -207,15 +227,31 @@ require __DIR__ . '/includes/header.php';
       <thead><tr><th><?= esc(L('المنتج','Product')) ?></th><th><?= esc(L('الكمية','Qty')) ?></th><th><?= esc(L('الإجمالي','Total')) ?></th></tr></thead>
       <tbody>
         <?php foreach ($items as $it): ?>
-          <tr><td><?= esc(item_name($it)) ?></td><td><?= (int)$it['qty'] ?></td><td><?= money($it['price'] * $it['qty']) ?></td></tr>
+          <tr><td><?= esc(item_name($it)) ?><?php if (!empty($it['note'])): ?><div class="muted small"><?= esc($it['note']) ?></div><?php endif; ?></td><td><?= (int)$it['qty'] ?></td><td><?= !empty($it['price_pending']) ? '<span class="muted">' . esc(L('مستني تسعير','Waiting for price')) . '</span>' : money($it['price'] * $it['qty']) ?></td></tr>
         <?php endforeach; ?>
       </tbody>
     </table>
     <div class="sum">
-      <div class="sum-row"><span><?= esc(L('المنتجات','Products')) ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
-      <div class="sum-row"><span><?= esc(L('الشحن','Shipping')) ?></span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني','Free')) ?></b></div>
-      <div class="cart-total"><span><?= esc(L('الإجمالي','Total')) ?>: <b><?= money($order['total']) ?></b></span></div>
+      <div class="sum-row"><span><?= esc(L('المنتجات','Products')) ?><?= $pendingPrice ? ' <span class="muted small">' . esc(L('+ سعر البرفان بعد التسعير','+ the perfume price once priced')) . '</span>' : '' ?></span><b><?= money($order['total'] - (float)$order['shipping']) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الشحن','Shipping')) ?> (<?= esc(gov_name($order['governorate'])) ?>)</span><b><?= (float)$order['shipping'] > 0 ? money($order['shipping']) : esc(L('مجاني','Free')) ?></b></div>
+      <?php if ($pendingPrice): ?>
+        <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي (الشحن بس): ','Provisional total (shipping only): ')) ?><b><?= money($order['total']) ?></b></span></div>
+      <?php else: ?>
+        <div class="cart-total"><span><?= esc(L('الإجمالي','Total')) ?>: <b><?= money($order['total']) ?></b></span></div>
+      <?php endif; ?>
     </div>
+    <?php if ($pendingPrice): ?>
+      <div class="note-box" style="background:#fbf3da">
+        <b><?= esc(L('مستني تسعير','Waiting for a price')) ?></b>
+        <p style="margin:6px 0 0"><?= esc(L('طلبك وصل المحل ونوع البرفان اللي طلبته بيتجهّز. مش هتدفع أي حاجة دلوقتي — أول ما السعر يتحدد هنبعتهولك على واتساب مع الإجمالي النهائي، وبعدها تقدر تدفع أو ترفض الطلب.', 'Your order reached the shop and your perfume is being prepared. Nothing to pay now — once the price is set we will send it to you on WhatsApp with the final total, and you can then pay or refuse.')) ?></p>
+      </div>
+    <?php elseif ($wasPriced): ?>
+      <div class="note-box" style="background:#eef7f0">
+        <b><?= esc(L('تم تسعير طلبك ✓','Your order has been priced ✓')) ?></b>
+        <p style="margin:6px 0 0"><?= esc(L('الإجمالي بقى ','The total is now ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' — تقدر تدفع دلوقتي.',' — you can pay now.')) ?></p>
+        <p style="margin:8px 0 0"><a class="btn sm" target="_blank" rel="noopener" href="<?= esc(wa_link(L('بخصوص طلب ','About order ') . $order['code'] . L(' — عايز أدفع',' — I want to pay'))) ?>"><?= esc(L('ابعت التحويل على واتساب','Send the transfer on WhatsApp')) ?></a></p>
+      </div>
+    <?php endif; ?>
     <?php if ($masked): ?>
       <p><?= esc(L('الاسم','Name')) ?>: <b><?= esc(mask_name((string)$order['name'])) ?></b></p>
       <p><?= esc(L('المحافظة','Governorate')) ?>: <b><?= esc(gov_name($order['governorate'])) ?></b></p>

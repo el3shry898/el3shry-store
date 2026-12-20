@@ -175,7 +175,7 @@ if ($order):
   <p><a class="btn" href="orders.php">← كل الطلبات</a></p>
   <?php if (!empty($_GET['perr'])): ?><div class="alert">الصورة مش اترفعت. اختار صورة jpg أو png أو webp أقل من 6 ميجا.</div><?php endif; ?>
   <div class="panel">
-    <h2>طلب <?= esc($order['code']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span><?php if ($pendingPrice): ?> <span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?></h2>
+    <h2>طلب <?= esc($order['code']) ?> <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span><?php if ($pendingPrice): ?> <span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($order['refused'])): ?> <span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></h2>
     <table class="table">
       <tr><th>العميل</th><td><?= esc($order['name']) ?></td></tr>
       <tr><th>الموبايل</th><td><a class="ulink" href="tel:<?= esc($order['phone']) ?>"><?= esc($order['phone']) ?></a> · <a class="ulink" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($order['phone'])) ?>?text=<?= rawurlencode($wa) ?>">واتساب</a></td></tr>
@@ -485,7 +485,7 @@ if ($order):
       <tbody>
       <?php foreach ($rows as $o): ?>
         <tr>
-          <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?></td>
+          <td data-label="رقم الطلب"><?= esc($o['code']) ?><?php if (!empty($o['price_pending'])): ?><br><span class="badge" style="background:#fbf3da;color:#8a5a00">مستني تسعير</span><?php endif; ?><?php if (!empty($o['refused'])): ?><br><span class="badge" style="background:#fdf3f3;color:#8c1c1c">العميل رفض السعر</span><?php endif; ?></td>
           <td data-label="العميل"><?= esc($o['name']) ?></td>
           <td data-label="الموبايل"><?= esc($o['phone']) ?><?php if (!empty($o['phone2'])): ?><br><span class="muted small"><?= esc($o['phone2']) ?></span><?php endif; ?></td>
           <td data-label="تفاصيل زيادة" style="max-width:220px"><?= !empty($o['extra']) ? nl2br(esc($o['extra'])) : '<span class="muted">—</span>' ?></td>
