@@ -48,7 +48,14 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
     <nav class="nav">
       <a class="<?= $self === 'index.php' ? 'active' : '' ?>" href="index.php"><?= esc(t('nav_home')) ?></a>
       <a class="offer-link <?= $self === 'offers.php' ? 'active' : '' ?>" href="offers.php"><?= esc(t('nav_offers')) ?></a>
-      <?php foreach ($navCats as $c): ?><a class="<?= ($self === 'category.php' && $curSlug === $c['slug']) ? 'active' : '' ?>" href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc(cname($c)) ?></a><?php endforeach; ?>
+      <?php foreach ($navCats as $c): ?>
+        <?php if ($c['slug'] === 'perfume-mix') continue; ?>
+        <?php if ($c['slug'] === 'perfumes'): ?>
+          <a class="<?= $self === 'perfumes.php' ? 'active' : '' ?>" href="perfumes.php"><?= esc(cname($c)) ?></a>
+        <?php else: ?>
+          <a class="<?= ($self === 'category.php' && $curSlug === $c['slug']) ? 'active' : '' ?>" href="category.php?slug=<?= esc($c['slug']) ?>"><?= esc(cname($c)) ?></a>
+        <?php endif; ?>
+      <?php endforeach; ?>
       <a class="track-link <?= $self === 'track.php' ? 'active' : '' ?>" href="track.php"><?= esc(t('nav_track')) ?></a>
       <a class="ex-link <?= in_array($self, ['exchange.php', 'exchange-track.php'], true) ? 'active' : '' ?>" href="exchange.php"><?= esc(t('nav_exchange')) ?></a>
     </nav>
