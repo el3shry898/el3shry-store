@@ -92,7 +92,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 </style>
 <button id="pwa-install" class="pwa-install" type="button" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-  <span><?= esc(L('ثبّت المتجر', 'Install app')) ?></span>
+  <span><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
   <span class="x" id="pwa-install-x" role="button" aria-label="<?= esc(L('إخفاء', 'Hide')) ?>">&#215;</span>
 </button>
 <script>
