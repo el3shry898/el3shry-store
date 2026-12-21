@@ -95,7 +95,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <div class="pwa-bar" id="pwa-bar">
   <div class="pwa-strip" id="pwa-install" role="button" tabindex="0">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-    <span class="sp" id="pwa-label"><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
+    <span class="sp" id="pwa-label" data-wait="<?= esc(L('بنجهّز التثبيت…', 'Preparing install…')) ?>"><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
     <span class="x" id="pwa-install-x" role="button" aria-label="<?= esc(L('إخفاء', 'Hide')) ?>">&#215;</span>
   </div>
   <div class="pwa-hint" id="pwa-hint"><?= esc(L('التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».', 'To install: open the ⋮ menu in Chrome, then "Install app" (or "Add to Home screen").')) ?></div>
@@ -106,7 +106,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
   var strip = document.getElementById('pwa-install');
   var labelEl = document.getElementById('pwa-label');
   if (!bar || !strip) return;
-  var LABEL = <?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?>, WAIT = <?= esc(L('بنجهّز التثبيت…', 'Preparing install…')) ?>;
+  var LABEL = (labelEl ? labelEl.textContent : ''), WAIT = (labelEl ? labelEl.getAttribute('data-wait') : '');
   var deferred = null, KEY = 'pwa-install-hidden', iv = null, t0 = 0;
   function syncPad() {
     if (window.matchMedia('(max-width:900px)').matches && !bar.hidden) {
