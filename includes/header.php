@@ -44,7 +44,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="<?= esc(setting('store_name', 'El3shry Store')) ?>">
 <link rel="apple-touch-icon" sizes="180x180" href="img/pwa-192.png">
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: '/' }).catch(function () {}); }); }</script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { var u = 'sw.js', o = { scope: '/' }, n = 0; (function go() { navigator.serviceWorker.register(u, o).catch(function () { if (++n < 5) setTimeout(go, n * 2000); }); })(); }); }</script>
 <link rel="stylesheet" href="css/style3.css?v=20261220c">
 <link rel="stylesheet" href="css/search.css?v=20261220a">
 </head>
