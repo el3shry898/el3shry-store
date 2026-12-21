@@ -39,6 +39,13 @@ foreach ($events as $ev) {
 $cur = $order ? (string)$order['status'] : '';
 $curRank = status_rank($cur);
 $lastEvent = $events ? (string)end($events)['created_at'] : '';
+// وقت بالعربي (ص/م) للعميل
+$ar_dt = function (?string $d): string {
+  if (!$d) return '';
+  $t = strtotime($d);
+  if (!$t) return '';
+  return date('d/m/Y', $t) . ' · ' . date('g:i', $t) . ' ' . (date('G', $t) < 12 ? 'ص' : 'م');
+};
 $total = 0.0;
 foreach ($items as $it) $total += ((float)$it['price'] * (int)$it['qty']);
 ?>
@@ -100,7 +107,7 @@ foreach ($items as $it) $total += ((float)$it['price'] * (int)$it['qty']);
       <span class="badge <?= esc($cur) ?>"><?= esc(status_label($cur)) ?></span>
       <span class="st-new" id="stNew" style="display:none"><i></i> فيه تحديث جديد</span>
     </div>
-    <p class="st-meta">رقم الطلب <b><?= esc((string)$order['code']) ?></b><?php if ($lastEvent !== ''): ?> · آخر تحديث <b><?= esc(fmt_dt($lastEvent)) ?></b><?php endif; ?></p>
+    <p class="st-meta">رقم الطلب <b><?= esc((string)$order['code']) ?></b><?php if ($lastEvent !== ''): ?> · آخر تحديث <b><?= esc($ar_dt($lastEvent)) ?></b><?php endif; ?></p>
 
     <?php if ($cur !== 'cancelled'): ?>
     <?php
@@ -129,7 +136,7 @@ foreach ($items as $it) $total += ((float)$it['price'] * (int)$it['qty']);
         <li>
           <span class="p"></span>
           <div class="t"><?= esc(status_label((string)$ev['status'])) ?></div>
-          <div class="d"><?= esc(fmt_dt((string)$ev['created_at'])) ?></div>
+          <div class="d"><?= esc($ar_dt((string)$ev['created_at'])) ?></div>
           <?php if (!empty($ev['note'])): ?>
             <div class="st-note"><b>ملاحظة من المتجر</b><?= esc((string)$ev['note']) ?></div>
           <?php elseif ((string)$ev['status'] === 'cancelled' && !empty($ev['reason'])): ?>
