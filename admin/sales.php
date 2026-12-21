@@ -1134,6 +1134,16 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
 <?php endif; ?>
 <?php endif; ?>
 
+<style>
+.ac-label{position:relative}
+.ac-box{position:relative;display:block}
+.ac-list{position:absolute;z-index:60;left:0;right:0;top:100%;margin-top:2px;background:#fff;border:1px solid #e6e2d8;border-radius:10px;box-shadow:0 10px 24px rgba(17,17,17,.12);max-height:260px;overflow:auto;display:none}
+.ac-list.show{display:block}
+.ac-item{padding:10px 12px;cursor:pointer;font-size:.95rem;line-height:1.5;border-bottom:1px solid #f4f1ea}
+.ac-item:last-child{border-bottom:0}
+.ac-item.on,.ac-item:hover{background:#fbf3da}
+@media (max-width:640px){.ac-item{padding:13px 12px;font-size:1rem}}
+</style>
 <?php if (!$isShop || $kind === 'acc' || $kind === 'fix'): ?>
 <div class="panel">
   <h2><?= $edit ? 'تعديل بيعة' : 'تسجيل بيعة' ?><?= $isShop ? ' — ' . esc($KINDS[$kind]) : '' ?></h2>
@@ -1153,7 +1163,13 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
       </select>
     </label>
     <?php endif; ?>
-    <label>اسم المنتج<input name="name" id="pf-name" list="pf-names" value="<?= esc($edit['name'] ?? '') ?>" required placeholder="مثال: برفان تركي 50 مل"><datalist id="pf-names"><?php foreach ($nameOpts as $__nm): ?><option value="<?= esc($__nm) ?>"></option><?php endforeach; ?></datalist></label>
+    <label class="ac-label">اسم المنتج
+      <span class="ac-box">
+        <input name="name" id="pf-name" list="pf-names" value="<?= esc($edit['name'] ?? '') ?>" required autocomplete="off" placeholder="مثال: برفان تركي 50 مل">
+        <datalist id="pf-names"><?php foreach ($nameOpts as $__nm): ?><option value="<?= esc($__nm) ?>"></option><?php endforeach; ?></datalist>
+        <div class="ac-list" id="pf-ac" role="listbox"></div>
+      </span>
+    </label>
     <input type="hidden" name="product_id" id="pf-pid" value="<?= (int)($edit['product_id'] ?? 0) ?>">
     <label>سعر الشرا (ج.م)<input type="number" step="0.01" min="0" name="buy_price" id="pf-buy" value="<?= esc($edit['buy_price'] ?? '') ?>" placeholder="0"></label>
     <label>سعر البيع (ج.م)<input type="number" step="0.01" min="0" name="sell_price" id="pf-sell" value="<?= esc($edit['sell_price'] ?? '') ?>" required placeholder="0"></label>
@@ -1261,6 +1277,58 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
     if (!sellEl.value) sellEl.value = Number(KNOWN[k][1]).toFixed(2);
   }
   if (nameEl) { nameEl.addEventListener('change', fillFromName); nameEl.addEventListener('blur', fillFromName); }
+
+  // اقتراحات اسم المنتج — قايمة في الصفحة نفسها (بتشتغل على أي متصفح، والـ datalist بديل احتياطي)
+  var NAMES = <?= json_encode($nameOpts, JSON_UNESCAPED_UNICODE) ?>;
+  var acList = document.getElementById('pf-ac');
+  if (nameEl && acList && NAMES.length) {
+    var acItems = [], acIdx = -1;
+    function acNorm(v) {
+      return (v || '').toString().trim().toLowerCase()
+        .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ');
+    }
+    function acHide() { acList.classList.remove('show'); acList.innerHTML = ''; acItems = []; acIdx = -1; }
+    function acPick(v) { nameEl.value = v; acHide(); fillFromName(); }
+    function acRender() {
+      var q = acNorm(nameEl.value);
+      if (!q) { acHide(); return; }
+      var hits = [];
+      for (var i = 0; i < NAMES.length && hits.length < 8; i++) {
+        if (acNorm(NAMES[i]).indexOf(q) > -1) hits.push(NAMES[i]);
+      }
+      if (!hits.length) { acHide(); return; }
+      acList.innerHTML = '';
+      hits.forEach(function (v) {
+        var d = document.createElement('div');
+        d.className = 'ac-item';
+        d.setAttribute('role', 'option');
+        d.textContent = v;
+        d.addEventListener('mousedown', function (e) { e.preventDefault(); acPick(v); });
+        acList.appendChild(d);
+      });
+      acItems = hits; acIdx = -1;
+      acList.classList.add('show');
+    }
+    nameEl.removeAttribute('list'); // القايمة بتاعتنا بدل قايمة المتصفح
+    nameEl.addEventListener('input', acRender);
+    nameEl.addEventListener('focus', acRender);
+    nameEl.addEventListener('keydown', function (e) {
+      if (!acList.classList.contains('show')) return;
+      var nodes = acList.querySelectorAll('.ac-item');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        acIdx = e.key === 'ArrowDown' ? Math.min(acIdx + 1, nodes.length - 1) : Math.max(acIdx - 1, 0);
+        for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('on', i === acIdx);
+      } else if (e.key === 'Enter') {
+        if (acIdx > -1 && acItems[acIdx]) { e.preventDefault(); acPick(acItems[acIdx]); }
+      } else if (e.key === 'Escape') {
+        acHide();
+      }
+    });
+    nameEl.addEventListener('blur', function () { setTimeout(acHide, 150); });
+  }
+
   if (!pick) return;
   pick.addEventListener('change', function () {
     var o = pick.options[pick.selectedIndex];
