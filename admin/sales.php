@@ -520,6 +520,21 @@ if (!$isShop) {
   } catch (Throwable $e) {}
 }
 
+// اقتراحات اسم المنتج: أسماء البيعات القديمة + أسماء منتجات المتجر (الأسعار مش بتتأثر بالاقتراحات)
+$nameOpts = [];
+foreach ($known as $__k) {
+  $__key = mb_strtolower(trim((string)$__k['name']));
+  if ($__key !== '') $nameOpts[$__key] = (string)$__k['name'];
+}
+try {
+  $__pn = db()->query("SELECT name_ar FROM products WHERE name_ar <> '' ORDER BY id DESC LIMIT 800")->fetchAll();
+  foreach ($__pn as $__p) {
+    $__key = mb_strtolower(trim((string)$__p['name_ar']));
+    if ($__key !== '' && !isset($nameOpts[$__key])) $nameOpts[$__key] = (string)$__p['name_ar'];
+  }
+} catch (Throwable $e) {}
+$nameOpts = array_values($nameOpts);
+
 $monthBar = function () use ($self, $ch, $kind, $isShop, $month, $curMonth, $months, $mLabel, $prevM, $nextM, $AR_MONTHS, $yearsFrom, $curYear, $selYear, $selMon) {
   $base = $self . '?ch=' . $ch . ($isShop ? '&kind=' . $kind : '');
   echo '<form method="get" class="month-bar">';
@@ -1138,7 +1153,7 @@ $carryBox = function () use ($carryOpen, $netThisMonth, $carryClose, $carryTotal
       </select>
     </label>
     <?php endif; ?>
-    <label>اسم المنتج<input name="name" id="pf-name" list="pf-names" value="<?= esc($edit['name'] ?? '') ?>" required placeholder="مثال: برفان تركي 50 مل"><datalist id="pf-names"><?php foreach ($known as $k): ?><option value="<?= esc($k['name']) ?>"></option><?php endforeach; ?></datalist></label>
+    <label>اسم المنتج<input name="name" id="pf-name" list="pf-names" value="<?= esc($edit['name'] ?? '') ?>" required placeholder="مثال: برفان تركي 50 مل"><datalist id="pf-names"><?php foreach ($nameOpts as $__nm): ?><option value="<?= esc($__nm) ?>"></option><?php endforeach; ?></datalist></label>
     <input type="hidden" name="product_id" id="pf-pid" value="<?= (int)($edit['product_id'] ?? 0) ?>">
     <label>سعر الشرا (ج.م)<input type="number" step="0.01" min="0" name="buy_price" id="pf-buy" value="<?= esc($edit['buy_price'] ?? '') ?>" placeholder="0"></label>
     <label>سعر البيع (ج.م)<input type="number" step="0.01" min="0" name="sell_price" id="pf-sell" value="<?= esc($edit['sell_price'] ?? '') ?>" required placeholder="0"></label>
