@@ -29,19 +29,19 @@ if ($__wa !== '' && strpos($__wa, '0') === 0) $__wa = '20' . substr($__wa, 1);
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--page);color:var(--ink);font-family:'Cairo','Noto Sans Arabic',system-ui,sans-serif;padding:24px}
 .card{width:100%;max-width:560px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(17,17,17,.07);padding:34px 26px;text-align:center}
-.logo{width:56px;height:56px;border-radius:16px;background:var(--accent);color:#111;display:grid;place-items:center;font-weight:800;font-size:1.4rem;margin:0 auto 16px}
+.logo{display:block;width:172px;height:auto;margin:0 auto 14px}
 h1{font-size:1.45rem;margin:0 0 8px}
 p{color:var(--muted);margin:0 0 18px;line-height:1.8}
 .msg{background:var(--accent-soft);border:1px solid #ecd9a0;border-radius:14px;padding:14px 16px;font-size:1rem;color:#111;margin:0 0 20px}
 .btn{display:inline-flex;align-items:center;gap:8px;background:#111;color:#fff;border-radius:11px;padding:12px 22px;font-weight:800;text-decoration:none}
 .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:22px;color:var(--muted);font-size:.85rem}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
-@media (max-width:420px){.card{padding:26px 18px}h1{font-size:1.25rem}}
+@media (max-width:420px){.card{padding:26px 18px}h1{font-size:1.25rem}.logo{width:136px;margin-bottom:12px}}
 </style>
 </head>
 <body>
   <div class="card">
-    <div class="logo">ع</div>
+    <img class="logo" src="<?= htmlspecialchars(base_url(), ENT_QUOTES, 'UTF-8') ?>img/mark-gold.png?v=2" alt="<?= htmlspecialchars($__store, ENT_QUOTES, 'UTF-8') ?>">
     <h1>بنحدّث المتجر دلوقتي</h1>
     <p>استنى دقايق وافتح الصفحة تاني، أو كلّمنا على واتساب لو مستعجل.</p>
     <div class="msg"><?= htmlspecialchars($__note, ENT_QUOTES, 'UTF-8') ?></div>
