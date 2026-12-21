@@ -80,7 +80,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
     </form>
   </div>
 </header>
-<?php /* شريط التثبيت — تحت الهيدر على طول، ظاهر من أول ما الصفحة تفتح */ ?>
+<?php /* شريط التثبيت — تحت الهيدر على طول. دوسة واحدة: لو التثبيت متاح بيفتح نافذته على طول */ ?>
 <style>
 .pwa-bar{background:#faf7ef;border-bottom:1px solid #e7e0cf;direction:rtl;font-family:inherit}
 .pwa-strip{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:.85rem;font-weight:700;color:#1a1408;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -89,12 +89,13 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 .pwa-strip .x{flex:none;color:#8a8a8a;font-size:1rem;line-height:1;padding:0 2px;cursor:pointer}
 .pwa-hint{display:none;padding:0 14px 10px;font-size:.78rem;line-height:1.75;color:#5b5340}
 .pwa-bar.show .pwa-hint{display:block}
+.pwa-bar.waiting .sp{opacity:.6}
 @media print{.pwa-bar{display:none!important}}
 </style>
 <div class="pwa-bar" id="pwa-bar">
   <div class="pwa-strip" id="pwa-install" role="button" tabindex="0">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-    <span class="sp"><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
+    <span class="sp" id="pwa-label"><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
     <span class="x" id="pwa-install-x" role="button" aria-label="<?= esc(L('إخفاء', 'Hide')) ?>">&#215;</span>
   </div>
   <div class="pwa-hint" id="pwa-hint"><?= esc(L('التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».', 'To install: open the ⋮ menu in Chrome, then "Install app" (or "Add to Home screen").')) ?></div>
@@ -103,41 +104,59 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
 (function () {
   var bar = document.getElementById('pwa-bar');
   var strip = document.getElementById('pwa-install');
+  var labelEl = document.getElementById('pwa-label');
   if (!bar || !strip) return;
-  var deferred = null, KEY = 'pwa-install-hidden';
-  function hideAll() { bar.hidden = true; bar.style.display = 'none'; syncPad(); }
+  var LABEL = <?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?>, WAIT = <?= esc(L('بنجهّز التثبيت…', 'Preparing install…')) ?>;
+  var deferred = null, KEY = 'pwa-install-hidden', iv = null, t0 = 0;
   function syncPad() {
     if (window.matchMedia('(max-width:900px)').matches && !bar.hidden) {
       document.body.style.paddingTop = bar.offsetHeight + 'px';
     } else { document.body.style.paddingTop = ''; }
   }
   window.addEventListener('resize', syncPad);
+  function hideAll() { bar.hidden = true; bar.style.display = 'none'; syncPad(); }
   try { if (localStorage.getItem(KEY) === '1') { bar.hidden = true; bar.style.display = 'none'; } } catch (e) {}
   try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) { bar.hidden = true; bar.style.display = 'none'; } } catch (e) {}
   syncPad();
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    try { document.documentElement.setAttribute('data-pwa-ready', '1'); } catch (err) {}
+  });
+  function doPrompt() {
+    var d = deferred; deferred = null;
+    if (labelEl) labelEl.textContent = LABEL;
+    bar.classList.remove('waiting');
+    d.prompt();
+    if (d.userChoice) d.userChoice.then(function () { hideAll(); }).catch(function () {});
+  }
+  function stopWait() { if (iv) { clearInterval(iv); iv = null; } bar.classList.remove('waiting'); if (labelEl) labelEl.textContent = LABEL; }
   function act() {
-    if (deferred) {
-      deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; hideAll(); }).catch(function () { deferred = null; });
-      return;
-    }
-    bar.classList.toggle('show');
-    syncPad();
-    clearTimeout(window.__pwaHintT);
-    if (bar.classList.contains('show')) {
-      window.__pwaHintT = setTimeout(function () { bar.classList.remove('show'); syncPad(); }, 15000);
-    }
+    if (deferred) { doPrompt(); return; }
+    if (bar.classList.contains('show')) { bar.classList.remove('show'); syncPad(); return; }
+    if (iv) return;
+    bar.classList.add('waiting');
+    if (labelEl) labelEl.textContent = WAIT;
+    t0 = Date.now();
+    iv = setInterval(function () {
+      if (deferred) { stopWait(); doPrompt(); return; }
+      if (Date.now() - t0 > 4000) {
+        stopWait();
+        bar.classList.add('show');
+        syncPad();
+        clearTimeout(window.__pwaHintT);
+        window.__pwaHintT = setTimeout(function () { bar.classList.remove('show'); syncPad(); }, 15000);
+      }
+    }, 150);
   }
   strip.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'pwa-install-x') {
       try { localStorage.setItem(KEY, '1'); } catch (err) {}
-      hideAll(); return;
+      stopWait(); hideAll(); return;
     }
     act();
   });
   strip.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
-  window.addEventListener('appinstalled', hideAll);
+  window.addEventListener('appinstalled', function () { stopWait(); hideAll(); });
 })();
 </script>
 <main class="wrap">
