@@ -119,7 +119,10 @@ if (!$err && !empty($_GET['off'])) $err = 'الحساب ده متوقف أو ا�
     if (labelEl) labelEl.textContent = LABEL;
     bar.classList.remove('waiting');
     d.prompt();
-    if (d.userChoice) d.userChoice.then(function () { hideAll(); }).catch(function () {});
+    if (d.userChoice) d.userChoice.then(function (c) {
+      try { document.documentElement.setAttribute('data-pwa-choice', c.outcome); } catch (err) {}
+      if (c.outcome === 'accepted') { hideAll(); } else if (labelEl) { labelEl.textContent = LABEL; }
+    }).catch(function () {});
   }
   function stopWait() { if (iv) { clearInterval(iv); iv = null; } bar.classList.remove('waiting'); if (labelEl) labelEl.textContent = LABEL; }
   function act() {
