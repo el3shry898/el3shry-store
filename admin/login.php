@@ -71,42 +71,57 @@ if (!$err && !empty($_GET['off'])) $err = 'الحساب ده متوقف أو ا�
   <p class="muted small"><a class="ulink" href="../index.php">← رجوع للمتجر</a></p>
 </div>
 <script src="../js/app.js?v=20261220a" defer></script>
-<?php /* زرار «ثبّت لوحة الإدارة» — بيظهر بس لما المتصفح يقول إن التثبيت متاح */ ?>
+<?php /* زرار التثبيت — ظاهر دايمًا على الموبايل، وبيثبّت فورًا لو المتصفح سامح */ ?>
 <style>
 .pwa-install{position:fixed;left:14px;bottom:14px;z-index:9500;display:inline-flex;align-items:center;gap:8px;
   background:#111;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:.88rem;font-weight:700;
-  box-shadow:0 8px 20px rgba(0,0,0,.22);cursor:pointer;direction:rtl}
+  box-shadow:0 8px 20px rgba(0,0,0,.22);cursor:pointer;direction:rtl;max-width:calc(100vw - 28px)}
 .pwa-install[hidden]{display:none}
 .pwa-install svg{width:16px;height:16px;flex:none}
 .pwa-install .x{background:none;border:0;color:#bbb;font-size:1rem;line-height:1;padding:0 0 0 2px;cursor:pointer}
-@media (max-width:640px){.pwa-install{bottom:12px;left:12px;padding:9px 14px;font-size:.85rem}}
+.pwa-hint{position:fixed;left:14px;bottom:66px;z-index:9500;max-width:min(330px,calc(100vw - 28px));
+  background:#fff;color:#111;border:1px solid #ddd;border-radius:14px;padding:12px 14px;font-family:inherit;
+  font-size:.85rem;line-height:1.75;box-shadow:0 10px 26px rgba(0,0,0,.18);direction:rtl;display:none}
+.pwa-hint.show{display:block}
+@media (max-width:640px){.pwa-install{bottom:12px;left:12px;padding:9px 14px;font-size:.85rem}
+  .pwa-hint{left:12px;bottom:62px}}
+@media (min-width:901px){.pwa-install:not(.ready){display:none}}
+@media print{.pwa-install,.pwa-hint{display:none!important}}
 </style>
-<button id="pwa-install" class="pwa-install" type="button" hidden>
+<button id="pwa-install" class="pwa-install" type="button">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
   <span>ثبّت لوحة الإدارة على موبايلك</span>
   <span class="x" id="pwa-install-x" role="button" aria-label="إخفاء">&#215;</span>
 </button>
+<div class="pwa-hint" id="pwa-hint">التثبيت من قايمة كروم: دوس على &#8942; فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</div>
 <script>
 (function () {
-  var btn = document.getElementById('pwa-install');
+  var btn = document.getElementById('pwa-install'), hint = document.getElementById('pwa-hint');
   if (!btn) return;
   var deferred = null, hideKey = 'pwa-admin-install-hidden';
-  function hide() { btn.hidden = true; }
+  function hideAll() { btn.hidden = true; if (hint) hint.classList.remove('show'); }
+  try { if (localStorage.getItem(hideKey) === '1') hideAll(); } catch (e) {}
+  try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) hideAll(); } catch (e) {}
   window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferred = e;
-    try { if (localStorage.getItem(hideKey) === '1') return; } catch (err) {}
-    btn.hidden = false;
+    e.preventDefault(); deferred = e; btn.classList.add('ready');
   });
   btn.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'pwa-install-x') {
       try { localStorage.setItem(hideKey, '1'); } catch (err) {}
-      hide(); return;
+      hideAll(); return;
     }
-    if (!deferred) return;
-    deferred.prompt();
-    deferred.userChoice.then(function () { deferred = null; hide(); }).catch(function () { hide(); });
+    if (deferred) {
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; hideAll(); }).catch(function () { deferred = null; });
+      return;
+    }
+    if (hint) {
+      hint.classList.add('show');
+      clearTimeout(window.__pwaHintT);
+      window.__pwaHintT = setTimeout(function () { hint.classList.remove('show'); }, 12000);
+    }
   });
-  window.addEventListener('appinstalled', hide);
+  window.addEventListener('appinstalled', hideAll);
 })();
 </script>
 </body>
