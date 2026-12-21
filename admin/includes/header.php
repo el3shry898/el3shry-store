@@ -34,7 +34,7 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="إدارة العشري">
 <link rel="apple-touch-icon" sizes="180x180" href="/admin/icon-180.png">
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(function () {}); }); }</script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { var u = '/admin/sw.js', o = { scope: '/admin/' }, n = 0; (function go() { navigator.serviceWorker.register(u, o).catch(function () { if (++n < 5) setTimeout(go, n * 2000); }); })(); }); }</script>
 <link rel="stylesheet" href="../css/style.css?v=20261221m2">
 <script src="../js/app.js?v=20261220a" defer></script>
 <style>
