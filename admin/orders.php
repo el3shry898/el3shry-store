@@ -182,6 +182,16 @@ if ($order):
     <?php if ($cur === 'cancelled' && $crText !== ''): ?>
       <div class="note-box" style="background:#fdf3f3;border-color:#f0d5d5;margin:0 0 12px"><b>سبب الإلغاء:</b> <?= esc($crText) ?></div>
     <?php endif; ?>
+    <?php $stLink = order_status_link($order); ?>
+    <div class="note-box" style="background:#f7f8fc;border-color:#dfe3ef;margin:0 0 12px">
+      <b>لينك حالة الطلب للعميل</b>
+      <p class="muted small" style="margin:6px 0 8px">لينك طويل عشوائي، مش قابل للتخمين. اللي معاه اللينك يشوف الحالة والأصناف وملاحظاتك بس — من غير عنوان ولا موبايل ولا بيانات أي عميل تاني.</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input id="stlink" value="<?= esc($stLink) ?>" readonly onclick="this.select()" style="flex:1 1 260px;min-width:0;padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-family:inherit;direction:ltr;font-size:.9rem">
+        <button type="button" class="btn sm primary copy-num" data-copy="<?= esc($stLink) ?>">انسخ لينك الطلب</button>
+        <a class="btn sm" href="<?= esc($stLink) ?>" target="_blank" rel="noopener">افتح اللينك</a>
+      </div>
+    </div>
     <table class="table">
       <tr><th>العميل</th><td><?= esc($order['name']) ?></td></tr>
       <tr><th>الموبايل</th><td>
@@ -315,10 +325,10 @@ if ($order):
             <?php endif; ?>
           </select>
         </label>
-        <label style="display:block;font-weight:700;margin-top:10px">ملاحظة (اختياري)
-          <input type="text" name="note" id="cancel-note-input" maxlength="200" placeholder="تفصيل زيادة لو محتاج" value="<?= esc((string)($order['cancel_note'] ?? '')) ?>" style="width:100%;margin-top:6px">
-        </label>
       </div>
+      <label style="display:block;font-weight:700;flex:1 1 100%;margin-top:10px">ملاحظة تظهر للعميل في صفحة حالة الطلب (اختياري)
+        <input type="text" name="note" id="order-note-input" maxlength="200" placeholder="مثال: الشحنة خرجت مع المندوب، التسليم بكرة" value="<?= esc((string)($order['cancel_note'] ?? '')) ?>" style="width:100%;margin-top:6px">
+      </label>
     </form>
     <script>
     function orderReasonToggle(v){var b=document.getElementById('cancel-reason');if(b)b.style.display=(v==='cancelled'?'block':'none');}
@@ -481,7 +491,7 @@ if ($order):
           <td data-label="المستلم"><?php if ($o['status'] === 'new' || $o['status'] === 'cancelled'): ?><span class="muted">0.00</span><?php elseif ($o['status'] === 'delivered'): ?><b style="color:#1f7a45"><?= money((float)$o['total']) ?></b><?php elseif ((float)($o['deposit'] ?? 0) > 0): ?><b style="color:#1f7a45"><?= money((float)$o['deposit']) ?></b><?php else: ?><span class="muted" title="مفيش مقدم مسجل">0.00</span><?php endif; ?></td>
           <td data-label="الحالة"><span class="badge <?= esc($o['status']) ?>"><?= esc(status_label($o['status'])) ?></span><?php $ocr = cancel_reason_text($o); if ($o['status'] === 'cancelled' && $ocr !== ''): ?><br><span class="muted small">سبب الإلغاء: <?= esc($ocr) ?></span><?php endif; ?></td>
           <td data-label="التاريخ" class="muted small"><?= esc(date('d/m H:i', strtotime($o['created_at']))) ?></td>
-          <td class="cell-actions"><a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
+          <td class="cell-actions"><button type="button" class="btn sm copy-num" data-copy="<?= esc(order_status_link($o)) ?>" title="لينك حالة الطلب للعميل">لينك الطلب</button> <a class="btn sm" href="orders.php?id=<?= (int)$o['id'] ?>">عرض</a>
             <?php if ($custMasked): ?><span class="muted small">واتساب للتعديل الكامل بس</span><?php endif; ?>
             <?php $oDigits = $custMasked ? '' : preg_replace('/\D/', '', (string)$o['phone']); if ($oDigits !== ''): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode(order_notify_msg($o)) ?>">واتساب</a><?php endif; ?>
             <?php if (!$custMasked): ?><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/<?= esc(wa_intl($o['phone'])) ?>?text=<?= rawurlencode('مرحبًا ' . $o['name'] . '، بخصوص طلبك رقم ' . $o['code'] . ': رقم فودافون كاش اللي حوّلت عليه غلط. الرقم الصحيح هو ' . setting('vodafone') . ' (فودافون كاش). لو حوّلت على رقم تاني، ابعتلي صورة التحويل هنا ونراجع الطلب. آسفين على اللبس.') ?>">الرقم غلط</a><?php endif; ?></td>

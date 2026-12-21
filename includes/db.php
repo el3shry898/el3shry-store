@@ -20,6 +20,9 @@ function db(): PDO {
   try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE orders ADD COLUMN cancel_note VARCHAR(255) NULL"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE order_events ADD COLUMN reason VARCHAR(255) NULL"); } catch (Throwable $e) {}
+  // لينك حالة الطلب للعميل: توكِن طويل عشوائي لكل طلب + ملاحظة المتجر اللي بتظهر للعميل مع كل حالة
+  try { $pdo->exec("ALTER TABLE orders ADD COLUMN stoken VARCHAR(40) NULL DEFAULT NULL"); } catch (Throwable $e) {}
+  try { $pdo->exec("ALTER TABLE order_events ADD COLUMN note VARCHAR(255) NULL"); } catch (Throwable $e) {}
   // أكتر من مدير: اسم مستخدم، موبايل، صلاحية، تشغيل/إيقاف، آخر دخول — وصاحب المتجر هو المالك
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN username VARCHAR(60) NULL UNIQUE"); } catch (Throwable $e) {}
   try { $pdo->exec("ALTER TABLE admins ADD COLUMN phone VARCHAR(30) NULL"); } catch (Throwable $e) {}
@@ -194,7 +197,7 @@ function install(PDO $p): void {
     governorate VARCHAR(40) NOT NULL, note TEXT, extra TEXT, pay_method ENUM('vodafone','cod') NOT NULL,
     total DECIMAL(10,2) NOT NULL, shipping DECIMAL(10,2) NOT NULL DEFAULT 0,
     deposit DECIMAL(10,2) NOT NULL DEFAULT 0, due DECIMAL(10,2) NOT NULL DEFAULT 0, status VARCHAR(20) NOT NULL DEFAULT 'new',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) $t");
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, stoken VARCHAR(40) NULL DEFAULT NULL) $t");
   $p->exec("CREATE TABLE order_items (
     id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, product_id INT NULL,
     name VARCHAR(150) NOT NULL, price DECIMAL(10,2) NOT NULL, qty INT NOT NULL,

@@ -221,6 +221,17 @@ function base_url(): string {
 function track_link(array $order): string {
   return base_url() . 'track.php?code=' . rawurlencode($order['code']) . '&phone=' . rawurlencode($order['phone']);
 }
+// توكِن لينك حالة الطلب: بيتولّد مرة واحدة لكل طلب ويثبت — مش بيتغير لوحده
+function order_stoken(array $o): string {
+  $t = (string)($o['stoken'] ?? '');
+  if (preg_match('/^[a-f0-9]{24,40}$/i', $t)) return $t;
+  $t = bin2hex(random_bytes(16));
+  try { db()->prepare('UPDATE orders SET stoken=? WHERE id=?')->execute([$t, (int)$o['id']]); } catch (Throwable $e) {}
+  return $t;
+}
+function order_status_link(array $o): string {
+  return base_url() . 'order-status.php?t=' . order_stoken($o);
+}
 function order_events(int $oid, bool $visibleOnly = false): array {
   $sql = 'SELECT * FROM order_events WHERE order_id=?' . ($visibleOnly ? ' AND hidden=0' : '') . ' ORDER BY id';
   $st = db()->prepare($sql); $st->execute([$oid]);
@@ -302,6 +313,15 @@ function order_set_status(int $oid, string $status, string $reason = '', string 
     $ev->execute([$oid, $status]);
     $eid = (int)($ev->fetch()['id'] ?? 0);
     if ($eid) db()->prepare('UPDATE order_events SET reason=? WHERE id=?')->execute([$evText, $eid]);
+  }
+  // ملاحظة المتجر: بتتحفظ مع الحدث وبتظهر للعميل في صفحة حالة الطلب
+  if ($note !== '') {
+    try {
+      $evn = db()->prepare('SELECT id FROM order_events WHERE order_id=? AND status=? ORDER BY id DESC LIMIT 1');
+      $evn->execute([$oid, $status]);
+      $nid = (int)($evn->fetch()['id'] ?? 0);
+      if ($nid) db()->prepare('UPDATE order_events SET note=? WHERE id=?')->execute([$note, $nid]);
+    } catch (Throwable $e) {}
   }
 }
 // سطر مستني تسعير (خلطة كتبها العميل بنفسه): بعد ما الأدمن يحدد السعر بنعيد حساب إجمالي الطلب
