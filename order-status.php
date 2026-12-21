@@ -116,7 +116,9 @@ foreach ($items as $it) $total += ((float)$it['price'] * (int)$it['qty']);
         <div class="step <?= $cls ?>">
           <div class="dot"><?= ($curRank > $rk) ? '✓' : $i ?></div>
           <b><?= esc($lbl) ?></b>
-          <i><?= isset($times[$k]) ? esc(date('d/m', strtotime($times[$k])) . ' · ' . date('g:i A', strtotime($times[$k]))) : '—' ?></i>
+          <?php if (isset($times[$k])): $tk = strtotime($times[$k]); ?>
+            <i><?= esc(date('d/m', $tk) . ' · ' . date('g:i', $tk) . ' ' . (date('G', $tk) < 12 ? 'ص' : 'م')) ?></i>
+          <?php else: ?><i>—</i><?php endif; ?>
         </div>
       <?php endforeach; ?>
     </div>
