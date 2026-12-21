@@ -170,6 +170,44 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
     </script>
     <?php endif; ?>
 
+<?php /* زرار «ثبّت لوحة الإدارة» — بيظهر بس لما المتصفح يقول إن التثبيت متاح */ ?>
+<style>
+.pwa-install{position:fixed;left:14px;bottom:14px;z-index:9500;display:inline-flex;align-items:center;gap:8px;
+  background:#111;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:.88rem;font-weight:700;
+  box-shadow:0 8px 20px rgba(0,0,0,.22);cursor:pointer;direction:rtl}
+.pwa-install[hidden]{display:none}
+.pwa-install svg{width:16px;height:16px;flex:none}
+.pwa-install .x{background:none;border:0;color:#bbb;font-size:1rem;line-height:1;padding:0 0 0 2px;cursor:pointer}
+@media (max-width:640px){.pwa-install{bottom:12px;left:12px;padding:9px 14px;font-size:.85rem}}
+</style>
+<button id="pwa-install" class="pwa-install" type="button" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+  <span>ثبّت لوحة الإدارة على موبايلك</span>
+  <span class="x" id="pwa-install-x" role="button" aria-label="إخفاء">&#215;</span>
+</button>
+<script>
+(function () {
+  var btn = document.getElementById('pwa-install');
+  if (!btn) return;
+  var deferred = null, hideKey = 'pwa-admin-install-hidden';
+  function hide() { btn.hidden = true; }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    try { if (localStorage.getItem(hideKey) === '1') return; } catch (err) {}
+    btn.hidden = false;
+  });
+  btn.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'pwa-install-x') {
+      try { localStorage.setItem(hideKey, '1'); } catch (err) {}
+      hide(); return;
+    }
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; hide(); }).catch(function () { hide(); });
+  });
+  window.addEventListener('appinstalled', hide);
+})();
+</script>
 <?php
 // علامة مائية على كل صفحات الإدارة — عربي وإنجليزي، سطرين لكل ختم
 $wmTiles = str_repeat('<span class="wm-t"><b class="wm-ar" dir="rtl">محمد العشري</b><b class="wm-en" dir="ltr">el3shry_store</b></span>', 48);
