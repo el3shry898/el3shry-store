@@ -71,56 +71,64 @@ if (!$err && !empty($_GET['off'])) $err = 'الحساب ده متوقف أو ا�
   <p class="muted small"><a class="ulink" href="../index.php">← رجوع للمتجر</a></p>
 </div>
 <script src="../js/app.js?v=20261220a" defer></script>
-<?php /* زرار التثبيت — ظاهر دايمًا على الموبايل، وبيثبّت فورًا لو المتصفح سامح */ ?>
+<?php /* شريط التثبيت — تحت الهيدر على طول، ظاهر من أول ما الصفحة تفتح */ ?>
 <style>
-.pwa-install{position:fixed;left:14px;bottom:14px;z-index:9500;display:inline-flex;align-items:center;gap:8px;
-  background:#111;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-family:inherit;font-size:.88rem;font-weight:700;
-  box-shadow:0 8px 20px rgba(0,0,0,.22);cursor:pointer;direction:rtl;max-width:calc(100vw - 28px)}
-.pwa-install[hidden]{display:none}
-.pwa-install svg{width:16px;height:16px;flex:none}
-.pwa-install .x{background:none;border:0;color:#bbb;font-size:1rem;line-height:1;padding:0 0 0 2px;cursor:pointer}
-.pwa-hint{position:fixed;left:14px;bottom:66px;z-index:9500;max-width:min(330px,calc(100vw - 28px));
-  background:#fff;color:#111;border:1px solid #ddd;border-radius:14px;padding:12px 14px;font-family:inherit;
-  font-size:.85rem;line-height:1.75;box-shadow:0 10px 26px rgba(0,0,0,.18);direction:rtl;display:none}
-.pwa-hint.show{display:block}
-@media (max-width:640px){.pwa-install{bottom:12px;left:12px;padding:9px 14px;font-size:.85rem}
-  .pwa-hint{left:12px;bottom:62px}}
-@media (min-width:901px){.pwa-install:not(.ready){display:none}}
-@media print{.pwa-install,.pwa-hint{display:none!important}}
+.pwa-bar{position:fixed;top:0;left:0;right:0;z-index:9300;background:#faf7ef;border-bottom:1px solid #e7e0cf;direction:rtl;font-family:inherit}
+.pwa-strip{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:.85rem;font-weight:700;color:#1a1408;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pwa-strip svg{width:16px;height:16px;flex:none;color:#8a6d1f}
+.pwa-strip .sp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pwa-strip .x{flex:none;color:#8a8a8a;font-size:1rem;line-height:1;padding:0 2px;cursor:pointer}
+.pwa-hint{display:none;padding:0 14px 10px;font-size:.78rem;line-height:1.75;color:#5b5340}
+.pwa-bar.show .pwa-hint{display:block}
+@media (min-width:901px){.pwa-bar{display:none}}
+@media print{.pwa-bar{display:none!important}}
 </style>
-<button id="pwa-install" class="pwa-install" type="button">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-  <span>ثبّت لوحة الإدارة على موبايلك</span>
-  <span class="x" id="pwa-install-x" role="button" aria-label="إخفاء">&#215;</span>
-</button>
-<div class="pwa-hint" id="pwa-hint">التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</div>
+<div class="pwa-bar" id="pwa-bar">
+  <div class="pwa-strip" id="pwa-install" role="button" tabindex="0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+    <span class="sp">ثبّت لوحة الإدارة على موبايلك</span>
+    <span class="x" id="pwa-install-x" role="button" aria-label="إخفاء">&#215;</span>
+  </div>
+  <div class="pwa-hint" id="pwa-hint">التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</div>
+</div>
 <script>
 (function () {
-  var btn = document.getElementById('pwa-install'), hint = document.getElementById('pwa-hint');
-  if (!btn) return;
-  var deferred = null, hideKey = 'pwa-admin-install-hidden';
-  function hideAll() { btn.hidden = true; if (hint) hint.classList.remove('show'); }
-  try { if (localStorage.getItem(hideKey) === '1') hideAll(); } catch (e) {}
-  try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) hideAll(); } catch (e) {}
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferred = e; btn.classList.add('ready');
-  });
-  btn.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'pwa-install-x') {
-      try { localStorage.setItem(hideKey, '1'); } catch (err) {}
-      hideAll(); return;
-    }
+  var bar = document.getElementById('pwa-bar');
+  var strip = document.getElementById('pwa-install');
+  if (!bar || !strip) return;
+  var deferred = null, KEY = 'pwa-admin-install-hidden';
+  function hideAll() { bar.hidden = true; bar.style.display = 'none'; syncPad(); }
+  function syncPad() {
+    if (window.matchMedia('(max-width:900px)').matches && !bar.hidden) {
+      document.body.style.paddingTop = bar.offsetHeight + 'px';
+    } else { document.body.style.paddingTop = ''; }
+  }
+  window.addEventListener('resize', syncPad);
+  try { if (localStorage.getItem(KEY) === '1') { bar.hidden = true; bar.style.display = 'none'; } } catch (e) {}
+  try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) { bar.hidden = true; bar.style.display = 'none'; } } catch (e) {}
+  syncPad();
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+  function act() {
     if (deferred) {
       deferred.prompt();
       deferred.userChoice.then(function () { deferred = null; hideAll(); }).catch(function () { deferred = null; });
       return;
     }
-    if (hint) {
-      hint.classList.add('show');
-      clearTimeout(window.__pwaHintT);
-      window.__pwaHintT = setTimeout(function () { hint.classList.remove('show'); }, 12000);
+    bar.classList.toggle('show');
+    syncPad();
+    clearTimeout(window.__pwaHintT);
+    if (bar.classList.contains('show')) {
+      window.__pwaHintT = setTimeout(function () { bar.classList.remove('show'); syncPad(); }, 15000);
     }
+  }
+  strip.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'pwa-install-x') {
+      try { localStorage.setItem(KEY, '1'); } catch (err) {}
+      hideAll(); return;
+    }
+    act();
   });
+  strip.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
   window.addEventListener('appinstalled', hideAll);
 })();
 </script>
