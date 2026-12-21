@@ -3,6 +3,8 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/lang.php';
 start_session();
+// إيقاف المتجر مؤقتًا: لو مفعّل، الزوار بيشوفوا صفحة تحديث (الأدمن بيكمل عادي)
+require_once __DIR__ . '/pause-gate.php';
 $navCats = db()->query('SELECT * FROM categories WHERE is_active=1 ORDER BY sort, id')->fetchAll();
 $pageTitle = $pageTitle ?? setting('store_name', 'El3shry Store');
 ?>

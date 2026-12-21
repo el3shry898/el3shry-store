@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/lang.php';
 start_session();
+require_once __DIR__ . '/includes/pause-gate.php'; // المتجر موقوف مؤقتًا؟ بلاش تسجيل طلبات جديدة
 $cart = cart_items();
 if (!$cart['items']) { header('Location: cart.php'); exit; }
 // المحافظة بتتحدد في السلة الأول، والشحن بيتحسب عليها

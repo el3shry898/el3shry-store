@@ -17,6 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('free_ship_threshold', (string)$thr);
     $msg = 'تم حفظ الإعدادات.';
   }
+  if ($action === 'pause') {
+    $paused = (string)($_POST['store_paused'] ?? '0') === '1' ? '1' : '0';
+    set_setting('store_paused', $paused);
+    set_setting('pause_note', trim((string)($_POST['pause_note'] ?? '')));
+    $msg = $paused === '1' ? 'المتجر اتوقف مؤقتًا — الزوار هيشوفوا صفحة التحديث.' : 'المتجر رجع شغال للزوار.';
+  }
   if ($action === 'password') {
     $cur = $_POST['current'] ?? ''; $new = $_POST['new'] ?? '';
     $st = db()->prepare('SELECT * FROM admins WHERE id=?'); $st->execute([$a['id']]); $row = $st->fetch();
@@ -41,6 +47,33 @@ require __DIR__ . '/includes/header.php';
     <label>ملاحظة الشحن<input name="shipping_note" value="<?= esc(setting('shipping_note')) ?>"></label>
     <label>الشحن المجاني للطلبات فوق (ج.م)<input type="number" min="0" step="1" name="free_ship_threshold" value="<?= (int)free_ship_threshold() ?>"></label>
     <div style="display:flex;align-items:end"><button class="btn primary">حفظ</button></div>
+  </form>
+</div>
+
+<?php $pausedNow = setting('store_paused', '0') === '1'; ?>
+<div class="panel" id="pause">
+  <h2>إيقاف المتجر مؤقتًا</h2>
+  <p class="muted small" style="margin:-6px 0 12px">وقت ما بتعدّل أو تحدّث منتجات، أوقف المتجر: الزوار بيشوفوا صفحة «بنحدّث المتجر» بدل الصفحات. <b>لوحة الإدارة بتفضل شغالة عادي</b>، والطلبات المسجلة مش بتتأثر، والحالة بتفضل محفوظة بعد قفل المتصفح.</p>
+  <p style="margin:0 0 12px">
+    <?php if ($pausedNow): ?>
+      <span class="badge" style="background:#fdecec;color:#a11d1d;border:1px solid #f3c9c9">المتجر موقوف دلوقتي — الزوار مش شايفين المنتجات</span>
+    <?php else: ?>
+      <span class="badge" style="background:#eef8ee;color:#1d6b1d;border:1px solid #cfe8cf">المتجر شغال دلوقتي</span>
+    <?php endif; ?>
+  </p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf" value="<?= csrf() ?>">
+    <input type="hidden" name="action" value="pause">
+    <label>حالة المتجر
+      <select name="store_paused">
+        <option value="0" <?= $pausedNow ? '' : 'selected' ?>>شغال</option>
+        <option value="1" <?= $pausedNow ? 'selected' : '' ?>>موقوف مؤقتًا</option>
+      </select>
+    </label>
+    <label>الرسالة اللي بتظهر للزوار
+      <input name="pause_note" maxlength="200" value="<?= esc(setting('pause_note')) ?>" placeholder="بنحدّث المتجر — راجعين بعد شوية.">
+    </label>
+    <div style="display:flex;align-items:end"><button class="btn primary">حفظ حالة المتجر</button></div>
   </form>
 </div>
 
