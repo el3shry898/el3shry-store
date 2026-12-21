@@ -102,7 +102,7 @@ $__ogUrl = base_url() . ltrim((string)($_SERVER['REQUEST_URI'] ?? 'index.php'), 
   <span><?= esc(L('ثبّت المتجر على موبايلك', 'Install the shop on your phone')) ?></span>
   <span class="x" id="pwa-install-x" role="button" aria-label="<?= esc(L('إخفاء', 'Hide')) ?>">&#215;</span>
 </button>
-<div class="pwa-hint" id="pwa-hint"><?= esc(L('التثبيت من قايمة كروم: دوس على &#8942; فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».', 'To install: tap the &#8942; menu in Chrome, then "Install app" (or "Add to Home screen").')) ?></div>
+<div class="pwa-hint" id="pwa-hint"><?= esc(L('التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».', 'To install: tap the ⋮ menu in Chrome, then "Install app" (or "Add to Home screen").')) ?></div>
 <script>
 (function () {
   var btn = document.getElementById('pwa-install'), hint = document.getElementById('pwa-hint');

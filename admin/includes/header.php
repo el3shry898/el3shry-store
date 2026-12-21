@@ -192,7 +192,7 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
   <span>ثبّت لوحة الإدارة على موبايلك</span>
   <span class="x" id="pwa-install-x" role="button" aria-label="إخفاء">&#215;</span>
 </button>
-<div class="pwa-hint" id="pwa-hint">التثبيت من قايمة كروم: دوس على &#8942; فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</div>
+<div class="pwa-hint" id="pwa-hint">التثبيت من قايمة كروم: دوس على ⋮ فوق يمين ← «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</div>
 <script>
 (function () {
   var btn = document.getElementById('pwa-install'), hint = document.getElementById('pwa-hint');
