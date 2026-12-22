@@ -126,7 +126,7 @@ require __DIR__ . '/includes/header.php';
     <?php $shipNowP = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?> <span class="muted small"><?= esc(L('+ سعر البرفان بعد التسعير', '+ the mix price once priced')) ?></span></span><b><?= money($cart['total']) ?></b></div>
-      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govNameP"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipValP"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNowP) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govNameP"><?= esc(gov_name($old['governorate'])) ?></span>) <span class="muted small"><?= esc(L('— بيتحسب على الإجمالي', '— added to the total')) ?></span></span><b id="shipValP"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNowP) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي: ', 'Provisional total: ')) ?><b id="grandValP"><?= money($cart['total'] + $shipNowP) ?></b></span><button class="btn primary"><?= esc(L('إرسال الطلب', 'Send the order')) ?></button></div>
       <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر البرفان لسه بيتحدد، ومش هتدفع أي حاجة قبل ما توصلك رسالة بالسعر.</p>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول.</p><?php endif; ?>
@@ -148,8 +148,9 @@ require __DIR__ . '/includes/header.php';
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
-      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipVal"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNow) ?></b></div>
+      <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>) <span class="muted small"><?= esc(L('— بيتحسب على الإجمالي', '— added to the total')) ?></span></span><b id="shipVal"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNow) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary"><?= esc(L('تأكيد الطلب', 'Confirm the order')) ?></button></div>
+      <p class="ship-note" id="codNote" style="margin-top:10px;font-weight:700;background:#eef7ee;color:#1f7a45"><?= esc(L('الإجمالي ده شامل الشحن — وهو كل اللي هتدفعه للمندوب عند الاستلام، مفيش أي مبلغ زيادة.', 'This total includes shipping and is everything you pay the courier on delivery — nothing extra.')) ?></p>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول، وبعدها اضغط «تأكيد الطلب» تاني.</p><?php endif; ?>
     </div>
     <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
@@ -193,6 +194,12 @@ require __DIR__ . '/includes/header.php';
     document.getElementById('govName').textContent = row.name;
     document.getElementById('shipVal').textContent = allOffers ? FREE : fmt(ship);
     document.getElementById('grandVal').textContent = fmt(grand);
+    var note = document.getElementById('codNote');
+    if (note) {
+      var shipTxt = allOffers ? FREE : fmt(ship);
+      note.style.display = isCod0() ? '' : 'none';
+      note.textContent = 'الإجمالي شامل الشحن (' + shipTxt + ') — وهو كل اللي هتدفعه للمندوب عند الاستلام، مفيش أي مبلغ زيادة.';
+    }
     // مفيش مقدم ولا باقي في الملخص — الإجمالي بس
   }
   sel.addEventListener('change', upd);
