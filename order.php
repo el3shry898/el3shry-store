@@ -94,8 +94,8 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
   <?php if ($pendingPrice): ?>
   <?php elseif ($order['pay_method'] === 'vodafone'): ?>
     <div class="note-box" style="background:#fbf3da">
-      <b><?= esc(L('الدفع: فودافون كاش — كامل قيمة الطلب', 'Payment: Vodafone Cash — the full order value')) ?></b>
-      <p style="margin:6px 0 0"><?= esc(L('بتحوّل ', 'Transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على فودافون كاش', ' by Vodafone Cash')) ?> </p><div class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></div><p style="margin:6px 0 0"><?= esc(L('قبل الشحن. مفيش أي مبلغ بتدفعه للمندوب.', 'Before shipping. Nothing is paid to the courier.')) ?></p>
+      <b><?= esc(L('الدفع: تحويل فودافون كاش — بعد التأكيد على واتساب', 'Payment: Vodafone Cash transfer — after WhatsApp confirmation')) ?></b>
+      <p style="margin:6px 0 0"><?= esc(L('مش مطلوب تحوّل دلوقتي. بنأكد الطلب معاك على واتساب، وبعدها تحوّل ', 'Nothing to transfer yet. We confirm the order with you on WhatsApp, then you transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على فودافون كاش', ' by Vodafone Cash')) ?> </p><div class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></div><p style="margin:6px 0 0"><?= esc(L('وبعدها نبعتلك تأكيد الشحن.', 'and then we confirm the dispatch.')) ?></p>
     </div>
   <?php elseif ($isCod && $dep > 0): ?>
     <div class="note-box" style="background:#fbf3da">
@@ -115,10 +115,10 @@ if (!empty($order['note'])) $waLines[] = L('ملاحظات: ', 'Notes: ') . $ord
     <div class="note-box">
       <b><?= esc(L('تعليمات فودافون كاش', 'Vodafone Cash instructions')) ?></b>
       <ol>
-        <li><?= esc(L('افتح تطبيق فودافون كاش واختار "تحويل".', 'Open the Vodafone Cash app and choose "Transfer".')) ?></li>
+        <li><?= esc(L('استنى تأكيد الطلب على واتساب الأول — مش مطلوب منك أي دفع قبل كده.', 'Wait for the WhatsApp confirmation first — nothing is due before that.')) ?></li>
         <li><?= esc(L('حوّل ', 'Transfer ')) ?><b><?= money($order['total']) ?></b><?= esc(L(' على الرقم ', ' to the number ')) ?><b><?= esc(setting('vodafone')) ?></b>.</li>
         <li><?= esc(L('اكتب رقم الطلب ', 'Put the order number ')) ?><b><?= esc($order['code']) ?></b><?= esc(L(' في الملاحظات لو أمكن.', ' in the notes if you can.')) ?></li>
-        <li><?= esc(L('ابعت صورة التحويل على واتساب على نفس الرقم، وهنأكد الطلب فورًا.', 'Send the transfer photo on WhatsApp to the same number and we will confirm the order right away.')) ?></li>
+        <li><?= esc(L('بعد التحويل، ابعت صورة التحويل على واتساب (اختياري بس بيسرّع الشحن).', 'After transferring, send the photo on WhatsApp (optional, but it speeds up dispatch).')) ?></li>
       </ol>
     </div>
   <?php elseif ($isCod): ?>

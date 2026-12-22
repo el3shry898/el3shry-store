@@ -13,7 +13,7 @@ foreach ($cart['items'] as $it) { if (!empty($it['custom']) && !empty($it['meta'
 $errors = [];
 $allOffers = ship_free($cart['total']);
 $fees = shipping_map();
-$old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => (string)$_SESSION['gov'], 'extra' => '', 'pay_method' => 'vodafone'];
+$old = ['name' => '', 'phone' => '', 'phone2' => '', 'address' => '', 'governorate' => (string)$_SESSION['gov'], 'extra' => '', 'pay_method' => 'cod'];
 if ($hasPending) $old['pay_method'] = 'cod';
 list($codDep, $codDue) = cod_upfront($cart['total'] + ($allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0)), $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0));
 if ($hasPending) { $codDep = 0.0; $codDue = 0.0; }
@@ -26,23 +26,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (mb_strlen($old['address']) < 10) $errors[] = L('اكتب العنوان بالتفصيل.', 'Write the address in detail.');
   if (!in_array($old['governorate'], array_column(GOVS, 0), true)) $errors[] = L('اختار المحافظة.', 'Choose the governorate.');
   else $_SESSION['gov'] = $old['governorate'];
-  if (!$hasPending && !in_array($old['pay_method'], ['vodafone', 'cod'], true)) $errors[] = L('اختار طريقة الدفع.', 'Choose the payment method.');
+  if (!in_array($old['pay_method'], ['vodafone', 'cod'], true)) $old['pay_method'] = 'cod'; // مفيش دفع مقدم — الافتراضي كاش عند الاستلام
   $ship = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0);
   $grand = $cart['total'] + $ship;
   list($codDep, $codDue) = cod_upfront($grand, $ship);
-  $deposit = $old['pay_method'] === 'cod' ? $codDep : 0.0;
-  $dueAmt  = $old['pay_method'] === 'cod' ? $codDue : 0.0;
-  if ($hasPending) { $deposit = 0.0; $dueAmt = 0.0; }
+  // مفيش أي مبلغ مطلوب قبل الشحن — الباقي كله يتفق عليه على واتساب
+  $deposit = 0.0;
+  $dueAmt  = $grand;
   // إيصال تحويل فودافون كاش
   $rf = $_FILES['receipt'] ?? null;
   $hasReceipt = $rf && ($rf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
   // الإيصال مطلوب في أي حالة فيها تحويل فودافون كاش مقدم: دفع كامل فودافون، أو مقدم شحن مع الدفع عند الاستلام
-  $needsReceipt = !$hasPending && (($old['pay_method'] === 'vodafone') || ($deposit > 0));
-  if ($needsReceipt && !$hasReceipt) {
-    $errors[] = ($old['pay_method'] === 'vodafone')
-      ? L('ارفع صورة إيصال تحويل فودافون كاش.', 'Upload the photo of the Vodafone Cash transfer receipt.')
-      : L('ارفع صورة إيصال تحويل مقدم الشحن (' . money($deposit) . ') — الدفع عند الاستلام بيدفع الشحن مقدم على فودافون كاش.', 'Upload the receipt for the shipping deposit (' . money($deposit) . ') — cash on delivery pays the shipping up front by Vodafone Cash.');
-  }
+  // الإيصال اختياري بقى — الطلب بيتسجل من غير أي دفع
+  $needsReceipt = false;
   if ($hasReceipt) {
     if (($rf['error'] ?? 0) !== UPLOAD_ERR_OK) $errors[] = L('فشل رفع صورة الإيصال، جرّب تاني.', 'The receipt photo did not upload, try again.');
     elseif ($rf['size'] > 6 * 1024 * 1024) $errors[] = L('صورة الإيصال لازم تكون أقل من 6 ميجا.', 'The receipt photo must be under 6 MB.');
@@ -139,27 +135,23 @@ require __DIR__ . '/includes/header.php';
   <?php else: ?>
   <section class="panel">
     <h2><?= esc(L('طريقة الدفع', 'Payment method')) ?></h2>
-    <label class="radio">
-      <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
-      <span><b><?= esc(L('فودافون كاش', 'Vodafone Cash')) ?></b><br><span class="muted small"><?= esc(L('حوّل المبلغ على الرقم اللي تحت وابعتلنا صورة التحويل على واتساب بعد تأكيد الطلب.', 'Transfer the amount to the number below and send us the transfer photo on WhatsApp after confirming the order.')) ?></span>
-        <span class="pay-num"><span class="muted small" style="display:block"><?= esc(L('رقم فودافون كاش', 'Vodafone Cash number')) ?></span><b dir="ltr" style="display:block;font-size:1.35rem;letter-spacing:.5px;margin-top:2px"><?= esc(setting('vodafone')) ?></b><button type="button" class="btn sm copy-num" data-copy="<?= esc(setting('vodafone')) ?>" style="margin-top:8px"><?= esc(L('كوبي', 'Copy')) ?></button></span>
-      </span>
-    </label>
+    <p class="ship-note" style="background:#eef7ee;color:#1f7a45;font-weight:700;margin:0 0 12px"><?= esc(L('مش مطلوب منك تدفع أي حاجة دلوقتي. بنستلم الطلب، وبنكلمك على واتساب نأكده ونتفق على طريقة الدفع.', 'You do not pay anything now. We receive the order, confirm it with you on WhatsApp, and agree the payment then.')) ?></p>
     <label class="radio">
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
-      <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('بتدفع مصاريف الشحن مقدم على فودافون كاش ', 'You pay the shipping cost up front by Vodafone Cash ')) ?><?= esc(setting('vodafone')) ?><?= esc(L('، والباقي كاش للمندوب عند التسليم.', ', and the rest in cash to the courier on delivery.')) ?></span></span>
+      <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('هتدفع للمندوب لما الطلب يوصلك — مش مطلوب أي مقدم.', 'You pay the courier when the order arrives — nothing up front.')) ?></span></span>
     </label>
-    <label><?= esc(L('صورة إيصال التحويل (مطلوبة لو عليك أي تحويل فودافون كاش)', 'Transfer receipt photo (required whenever a Vodafone Cash transfer is due)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('لو هتحوّل أي مبلغ على فودافون كاش — كامل المبلغ، أو مقدم الشحن لو اخترت الدفع عند الاستلام — لازم ترفع صورة التحويل عشان نأكد الطلب. لو الشحن مجاني ومفيش تحويل، مش مطلوبة.', 'If you transfer anything to Vodafone Cash — the full amount, or the shipping deposit when you choose cash on delivery — the transfer photo is required so we can confirm the order. If shipping is free and nothing is due up front, it is not needed.')) ?></span></label>
+    <label class="radio">
+      <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
+      <span><b><?= esc(L('تحويل فودافون كاش', 'Vodafone Cash transfer')) ?></b><br><span class="muted small"><?= esc(L('لو الطلب كبير أو التوصيل خارج المحلة — نبعتلك رقم المحفظة على واتساب بعد ما نأكد الطلب.', 'For large orders or delivery outside Mahalla — we send you the wallet number on WhatsApp after we confirm the order.')) ?></span></span>
+    </label>
+    <label><?= esc(L('صورة تحويل (اختياري — لو حبيت ترفقها)', 'Transfer photo (optional)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('مش مطلوبة عشان الطلب يتسجل. لو رفعتها، بنشوفها مع الطلب.', 'Not needed for the order to go through. If you attach one, we see it with the order.')) ?></span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
     <div class="sum">
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
       <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>)</span><b id="shipVal"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNow) ?></b></div>
-      <div class="sum-row cod-only" id="depRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('مقدم الشحن (فودافون كاش)', 'Shipping deposit (Vodafone Cash)')) ?></span><b id="depVal"><?= money($codDep) ?></b></div>
-      <div class="sum-row cod-only" id="dueRow" style="<?= $old['pay_method'] === 'cod' ? '' : 'display:none' ?>"><span><?= esc(L('الباقي عند الاستلام', 'Remainder on delivery')) ?></span><b id="dueVal"><?= money($codDue) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary"><?= esc(L('تأكيد الطلب', 'Confirm the order')) ?></button></div>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول، وبعدها اضغط «تأكيد الطلب» تاني.</p><?php endif; ?>
     </div>
-    <p class="ship-note" id="codFreeNote" style="<?= ($old['pay_method'] === 'cod' && $allOffers) ? '' : 'display:none' ?>"><?= esc(L('الشحن مجاني على الطلب ده، فمفيش مقدم — هتدفع الإجمالي كاش للمندوب عند التسليم.', 'Shipping is free on this order, so there is no deposit — you pay the total in cash to the courier on delivery.')) ?></p>
     <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
   </section>
   <?php endif; ?>
@@ -201,14 +193,7 @@ require __DIR__ . '/includes/header.php';
     document.getElementById('govName').textContent = row.name;
     document.getElementById('shipVal').textContent = allOffers ? FREE : fmt(ship);
     document.getElementById('grandVal').textContent = fmt(grand);
-    var dep = pendingOrder ? 0 : ship;
-    document.getElementById('depVal').textContent = fmt(dep);
-    document.getElementById('dueVal').textContent = fmt(grand - dep);
-    var note = document.getElementById('codFreeNote');
-    if (note) note.style.display = (isCod0() && ship === 0) ? '' : 'none';
-    var isCod = isCod0();
-    document.getElementById('depRow').style.display = isCod ? '' : 'none';
-    document.getElementById('dueRow').style.display = isCod ? '' : 'none';
+    // مفيش مقدم ولا باقي في الملخص — الإجمالي بس
   }
   sel.addEventListener('change', upd);
   var radios = document.querySelectorAll('input[name="pay_method"]');

@@ -171,7 +171,7 @@ function product_image(?string $f): string { return $f && is_file(__DIR__ . '/..
 
 // ---------- حالات الطلب ومتابعته ----------
 if (!defined('ORDER_STATUSES')) {
-  define('ORDER_STATUSES', ['new' => 'جديد', 'processing' => 'قيد التنفيذ', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم', 'cancelled' => 'ملغي']);
+  define('ORDER_STATUSES', ['new' => 'جديد', 'processing' => 'مؤكد', 'shipped' => 'تم الشحن', 'delivered' => 'تم التسليم', 'cancelled' => 'ملغي']);
 }
 function status_label(string $k): string { return ORDER_STATUSES[$k] ?? $k; }
 // جملة للعميل توضح معنى الحالة من غير ما تبان كأنها دفعة
