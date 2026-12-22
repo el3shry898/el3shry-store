@@ -130,8 +130,10 @@ foreach (['ovw' => 'shop_sales', 'ship' => 'ship', 'cash' => 'cash', 'exp' => 'e
     <?php if (!empty(admin_user()['is_owner'])): ?>
     <a class="<?= $active === 'admins' ? 'active' : '' ?>" href="admins.php">المدراء</a>
     <?php endif; ?>
+    <a class="<?= $active === 'recovery' ? 'active' : '' ?>" href="recovery-code.php">كود استرجاع</a>
     <?php if (!empty(admin_user()['is_owner'])): ?>
     <a class="<?= $active === 'restore' ? 'active' : '' ?>" href="restore.php">رجوع النسخة</a>
+    <a class="<?= $active === 'year-close' ? 'active' : '' ?>" href="year-close.php">قفل السنة</a>
     <?php endif; ?>
     <a href="logout.php">تسجيل الخروج</a>
   </aside>
