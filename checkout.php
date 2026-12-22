@@ -128,21 +128,21 @@ require __DIR__ . '/includes/header.php';
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?> <span class="muted small"><?= esc(L('+ سعر البرفان بعد التسعير', '+ the mix price once priced')) ?></span></span><b><?= money($cart['total']) ?></b></div>
       <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govNameP"><?= esc(gov_name($old['governorate'])) ?></span>) <span class="muted small"><?= esc(L('— بيتحسب على الإجمالي', '— added to the total')) ?></span></span><b id="shipValP"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNowP) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي المبدئي: ', 'Provisional total: ')) ?><b id="grandValP"><?= money($cart['total'] + $shipNowP) ?></b></span><button class="btn primary"><?= esc(L('إرسال الطلب', 'Send the order')) ?></button></div>
-      <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر البرفان لسه بيتحدد، ومش هتدفع أي حاجة قبل ما توصلك رسالة بالسعر.</p>
+      <p class="ship-note" style="color:#8a5a00;font-weight:700;margin-top:10px">ده مش الإجمالي النهائي — سعر البرفان لسه بيتحدد. مصاريف الشحن بتتفق عليها وبتتحول قبل الشحن.</p>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول.</p><?php endif; ?>
     </div>
   </section>
   <?php else: ?>
   <section class="panel">
     <h2><?= esc(L('طريقة الدفع', 'Payment method')) ?></h2>
-    <p class="ship-note" style="background:#eef7ee;color:#1f7a45;font-weight:700;margin:0 0 12px"><?= esc(L('مش مطلوب منك تدفع أي حاجة دلوقتي. بنستلم الطلب، وبنكلمك على واتساب نأكده ونتفق على طريقة الدفع.', 'You do not pay anything now. We receive the order, confirm it with you on WhatsApp, and agree the payment then.')) ?></p>
+    <p class="ship-note" style="background:#eef7ee;color:#1f7a45;font-weight:700;margin:0 0 12px"><?= esc(L('مفيش دفع تمن الطلب دلوقتي. بنأكد الطلب معاك على واتساب، ومصاريف الشحن بنتفق عليها وبتتحول قبل ما الطلب يتشحن.', 'No payment for the order itself now. We confirm the order with you on WhatsApp, and the shipping fee is agreed and transferred before the order ships.')) ?></p>
     <label class="radio">
       <input type="radio" name="pay_method" value="cod" <?= $old['pay_method'] === 'cod' ? 'checked' : '' ?>>
-      <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('هتدفع للمندوب لما الطلب يوصلك — مش مطلوب أي مقدم.', 'You pay the courier when the order arrives — nothing up front.')) ?></span></span>
+      <span><b><?= esc(L('الدفع عند الاستلام', 'Cash on delivery')) ?></b><br><span class="muted small"><?= esc(L('مصاريف الشحن بتتحول قبل ما الطلب يتشحن، والباقي بتدفعه للمندوب لما يوصلك.', 'The shipping fee is transferred before the order ships; the rest you pay the courier on delivery.')) ?></span></span>
     </label>
     <label class="radio">
       <input type="radio" name="pay_method" value="vodafone" <?= $old['pay_method'] === 'vodafone' ? 'checked' : '' ?>>
-      <span><b><?= esc(L('تحويل فودافون كاش', 'Vodafone Cash transfer')) ?></b><br><span class="muted small"><?= esc(L('لو الطلب كبير أو التوصيل خارج المحلة — نبعتلك رقم المحفظة على واتساب بعد ما نأكد الطلب.', 'For large orders or delivery outside Mahalla — we send you the wallet number on WhatsApp after we confirm the order.')) ?></span></span>
+      <span><b><?= esc(L('تحويل فودافون كاش', 'Vodafone Cash transfer')) ?></b><br><span class="muted small"><?= esc(L('مصاريف الشحن بتتحول الأول، والباقي تحويل أو كاش حسب اللي نتفق عليه. رقم المحفظة بيتبعتلك على واتساب بعد التأكيد.', 'The shipping fee is transferred first; the rest is transfer or cash as we agree. We send the wallet number on WhatsApp after we confirm the order.')) ?></span></span>
     </label>
     <label><?= esc(L('صورة تحويل (اختياري — لو حبيت ترفقها)', 'Transfer photo (optional)')) ?><input type="file" name="receipt" accept="image/*" id="rcptInput"><span class="muted small" id="rcptNote"><?= esc(L('مش مطلوبة عشان الطلب يتسجل. لو رفعتها، بنشوفها مع الطلب.', 'Not needed for the order to go through. If you attach one, we see it with the order.')) ?></span></label>
     <?php $shipNow = $allOffers ? 0.0 : ($fees[$old['governorate']] ?? 0.0); ?>
@@ -150,7 +150,7 @@ require __DIR__ . '/includes/header.php';
       <div class="sum-row"><span><?= esc(L('المنتجات', 'Products')) ?></span><b><?= money($cart['total']) ?></b></div>
       <div class="sum-row"><span><?= esc(L('الشحن', 'Shipping')) ?> (<span id="govName"><?= esc(gov_name($old['governorate'])) ?></span>) <span class="muted small"><?= esc(L('— بيتحسب على الإجمالي', '— added to the total')) ?></span></span><b id="shipVal"><?= $allOffers ? esc(L('مجاني', 'Free')) : money($shipNow) ?></b></div>
       <div class="cart-total"><span><?= esc(L('الإجمالي: ', 'Total: ')) ?><b id="grandVal"><?= money($cart['total'] + $shipNow) ?></b></span><button class="btn primary"><?= esc(L('تأكيد الطلب', 'Confirm the order')) ?></button></div>
-      <p class="ship-note" id="codNote" style="margin-top:10px;font-weight:700;background:#eef7ee;color:#1f7a45"><?= esc(L('الإجمالي ده شامل الشحن — وهو كل اللي هتدفعه للمندوب عند الاستلام، مفيش أي مبلغ زيادة.', 'This total includes shipping and is everything you pay the courier on delivery — nothing extra.')) ?></p>
+      <p class="ship-note" id="codNote" style="margin-top:10px;font-weight:700;background:#eef7ee;color:#1f7a45"><?= esc(L('الإجمالي ده شامل الشحن. مصاريف الشحن بتتحول قبل ما الطلب يتشحن، والباقي بتدفعه للمندوب عند الاستلام.', 'This total includes shipping. The shipping fee is transferred before the order ships; the rest you pay the courier on delivery.')) ?></p>
       <?php if ($errors): ?><p class="ship-note" style="color:#8f1d1d;font-weight:700;margin-top:10px">الطلب لسه ماتسجلش — فيه تنبيه بالأحمر فوق الصفحة لازم يتصلّح الأول، وبعدها اضغط «تأكيد الطلب» تاني.</p><?php endif; ?>
     </div>
     <?php if ($allOffers): ?><p class="ship-note free"><?= esc(L('الشحن مجاني — إجمالي المنتجات فوق ', 'Shipping is free — the products total is above ')) ?><?= money(free_ship_threshold()) ?>.</p><?php endif; ?>
@@ -184,6 +184,7 @@ require __DIR__ . '/includes/header.php';
     return;
   }
   var CUR = <?= json_encode(is_en() ? ' EGP' : ' ج.م') ?>, FREE = <?= json_encode(L('مجاني', 'Free')) ?>;
+  var CODT = <?= json_encode(L('الإجمالي شامل الشحن (__). مصاريف الشحن بتتحول قبل ما الطلب يتشحن، والباقي بتدفعه للمندوب عند الاستلام.', 'This total includes shipping (__). The shipping fee is transferred before the order ships; the rest you pay the courier on delivery.'), JSON_UNESCAPED_UNICODE) ?>;
   function fmt(n) { return n.toFixed(2) + CUR; }
   function isCod0() { var r = document.querySelector('input[name="pay_method"]:checked'); return r && r.value === 'cod'; }
   function upd() {
@@ -198,7 +199,7 @@ require __DIR__ . '/includes/header.php';
     if (note) {
       var shipTxt = allOffers ? FREE : fmt(ship);
       note.style.display = isCod0() ? '' : 'none';
-      note.textContent = 'الإجمالي شامل الشحن (' + shipTxt + ') — وهو كل اللي هتدفعه للمندوب عند الاستلام، مفيش أي مبلغ زيادة.';
+      note.textContent = CODT.replace('__', shipTxt);
     }
     // مفيش مقدم ولا باقي في الملخص — الإجمالي بس
   }
